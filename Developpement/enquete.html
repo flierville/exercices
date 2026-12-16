@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L'affaire de la Larme d'Azur — Enquête SQL</title>
+<style>
+:root{
+  --bg:#0e1014; --bg2:#151922; --panel:#1b202b; --line:#2a3140; --txt:#e8e6e1; --mute:#9aa3b2;
+  --amber:#e7a83e; --amber2:#f3c76f; --red:#d64545; --green:#3fb37f; --blue:#5aa2ff; --paper:#f3ead6; --ink:#2b2418;
+  --mono:ui-monospace,"Cascadia Code","SFMono-Regular",Consolas,"Courier New",monospace;
+  --type:"Courier New",Courier,var(--mono);
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:var(--sans); color:var(--txt); line-height:1.6; min-height:100vh;
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(231,168,62,.10), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(90,120,200,.10), transparent 60%),
+    var(--bg);
+}
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; opacity:.05; z-index:0;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+a{color:var(--amber2)}
+code,kbd{font-family:var(--mono); font-size:.92em; background:rgba(255,255,255,.07); padding:.08em .38em; border-radius:6px}
+
+/* ---------- header ---------- */
+header{position:sticky; top:0; z-index:20; backdrop-filter:blur(10px); background:rgba(14,16,20,.82); border-bottom:1px solid var(--line)}
+.bar{max-width:1080px; margin:auto; padding:.8rem 1.2rem; display:flex; align-items:center; gap:.8rem; flex-wrap:wrap}
+.logo{display:flex; align-items:center; gap:.7rem; margin-right:auto}
+.logo .gem{width:34px; height:34px; flex:none}
+.logo b{font-family:var(--type); letter-spacing:.04em; font-size:1.02rem}
+.logo small{display:block; color:var(--mute); font-size:.72rem; letter-spacing:.14em; text-transform:uppercase}
+.score{
+  display:inline-flex; align-items:center; gap:.45rem; font-family:var(--type); font-weight:700;
+  background:linear-gradient(180deg,#2c2414,#211b10); border:1px solid #6b5225; color:var(--amber2);
+  padding:.42rem .9rem; border-radius:999px; white-space:nowrap
+}
+.score b{font-size:1.08rem}
+.score small{color:#b79a62; font-weight:400}
+.score.bump{animation:bump .6s}
+@keyframes bump{30%{transform:scale(1.18); box-shadow:0 0 22px rgba(243,199,111,.55)}}
+.btn{
+  font:inherit; font-size:.9rem; cursor:pointer; border:1px solid var(--line); color:var(--txt);
+  background:var(--panel); padding:.5rem .85rem; border-radius:10px; transition:.15s; display:inline-flex; gap:.45rem; align-items:center
+}
+.btn:hover{border-color:var(--amber); color:var(--amber2)}
+.btn.primary{background:linear-gradient(180deg,var(--amber2),var(--amber)); color:#1d1406; border:0; font-weight:700}
+.btn.primary:hover{filter:brightness(1.07); color:#1d1406}
+.btn.ghost{background:transparent}
+.btn:disabled{opacity:.5; cursor:wait}
+a.btn{text-decoration:none}
+.dl{margin:1.4rem 0; display:flex; flex-direction:column; align-items:center; gap:.4rem}
+.dl .btn{font-size:1rem; padding:.7rem 1.2rem}
+.dl .btn code{background:none; color:inherit; padding:0}
+.dl small{opacity:.7}
+.progress{max-width:1080px; margin:auto; padding:0 1.2rem .7rem; display:flex; gap:4px}
+.progress span{flex:1; height:6px; border-radius:6px; background:var(--line); transition:background .4s}
+.progress span.done{background:var(--green)}
+.progress span.cur{background:var(--amber); box-shadow:0 0 10px rgba(231,168,62,.6)}
+
+/* ---------- layout ---------- */
+main{position:relative; z-index:1; max-width:1080px; margin:auto; padding:2rem 1.2rem 5rem}
+.hero{display:grid; grid-template-columns:1.25fr 1fr; gap:2rem; align-items:center; margin-bottom:2.2rem}
+.hero h1{font-family:var(--type); font-size:clamp(2rem,5vw,3.3rem); line-height:1.05; margin:.2rem 0 1rem; letter-spacing:-.01em}
+.hero h1 em{font-style:normal; color:var(--amber2)}
+.kicker{font-size:.75rem; letter-spacing:.22em; text-transform:uppercase; color:var(--amber)}
+.hero p{color:#c9ccd3; margin:.4rem 0}
+.hero-art{display:flex; justify-content:center}
+.hero-art svg{width:min(320px,80%); filter:drop-shadow(0 20px 40px rgba(60,120,255,.25))}
+
+.paper{
+  background:var(--paper); color:var(--ink); border-radius:6px; padding:1.6rem 1.7rem; position:relative;
+  box-shadow:0 1px 0 rgba(0,0,0,.2), 0 20px 50px rgba(0,0,0,.45); font-family:var(--type); font-size:.98rem;
+  background-image:repeating-linear-gradient(180deg, transparent 0 27px, rgba(43,36,24,.06) 27px 28px);
+}
+.paper::after{content:""; position:absolute; top:-14px; left:32px; width:16px; height:44px; border:3px solid #9aa0a8; border-radius:10px; border-bottom-color:transparent}
+.paper h3{margin:.1rem 0 .6rem; font-size:1.05rem; letter-spacing:.08em; text-transform:uppercase}
+.paper p{margin:.55rem 0}
+.paper .sign{text-align:right; font-style:italic; margin-top:1rem}
+
+.howto{display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; margin:1.6rem 0}
+.tile{background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:1rem 1.1rem}
+.tile b{display:block; color:var(--amber2); margin-bottom:.2rem}
+.tile p{margin:0; color:var(--mute); font-size:.92rem}
+.bareme{background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:1rem 1.2rem; margin-bottom:1.6rem}
+.bareme h3{margin:0 0 .6rem; font-size:1rem; color:var(--amber2)}
+.bareme-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:.5rem}
+.brow{display:flex; justify-content:space-between; gap:.6rem; padding:.35rem .6rem; border-radius:8px; background:#151a24; font-size:.9rem}
+.brow span:last-child{font-family:var(--mono); font-weight:700}
+.plus{color:#7be0ae} .minus{color:#ff9d8a}
+.center{text-align:center}
+
+/* ---------- étapes ---------- */
+.steps{display:flex; flex-direction:column; gap:1.2rem; margin-top:1rem}
+.step{
+  background:linear-gradient(180deg,var(--panel),var(--bg2)); border:1px solid var(--line); border-radius:var(--r);
+  overflow:hidden; animation:rise .5s ease both; scroll-margin-top:120px;
+}
+@keyframes rise{from{opacity:0; transform:translateY(14px)} to{opacity:1; transform:none}}
+.step-head{display:flex; align-items:center; gap:.9rem; padding:1rem 1.3rem}
+.step.solved .step-head{cursor:pointer}
+.num{flex:none; width:40px; height:40px; border-radius:50%; display:grid; place-items:center; font-family:var(--type); font-weight:700; border:2px solid var(--amber); color:var(--amber2)}
+.step.solved .num{border-color:var(--green); color:var(--green)}
+.step-head h2{margin:0; font-size:1.08rem; flex:1}
+.step-head .lvl{font-size:.72rem; color:var(--mute); letter-spacing:.12em; text-transform:uppercase}
+.pts{font-family:var(--mono); font-size:.85rem; font-weight:700; padding:.2rem .6rem; border-radius:999px; background:#2a2312; color:var(--amber2); border:1px solid #5c4720; white-space:nowrap}
+.step.solved .pts{background:#10251c; color:#7be0ae; border-color:#1f5a3f}
+.chev{transition:transform .2s; color:var(--mute)}
+.step.collapsed .chev{transform:rotate(-90deg)}
+.step-body{padding:0 1.3rem 1.3rem}
+.step.collapsed .step-body{display:none}
+.story{color:#d6d8de}
+.story p{margin:.6rem 0}
+.story .note{border-left:3px solid var(--amber); padding:.3rem .9rem; background:rgba(231,168,62,.07); border-radius:0 8px 8px 0; color:#e9dcc3}
+.question{margin-top:1rem; background:rgba(0,0,0,.25); border:1px dashed #3a4356; border-radius:12px; padding:1rem 1.1rem}
+.question .q{font-weight:700; font-size:1.05rem}
+.question .q::before{content:"❓ "}
+form.answer{display:flex; gap:.6rem; margin-top:.9rem; flex-wrap:wrap}
+form.answer input, .cert-form input{
+  flex:1 1 240px; font:inherit; font-family:var(--mono); font-size:1rem; padding:.7rem .9rem; border-radius:10px;
+  border:1px solid #39435a; background:#0f131b; color:var(--txt); outline:none; transition:.15s; min-width:0
+}
+form.answer input:focus, .cert-form input:focus{border-color:var(--amber); box-shadow:0 0 0 3px rgba(231,168,62,.18)}
+.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.feedback{min-height:1.4em; margin-top:.6rem; font-size:.95rem}
+.feedback.ko{color:#ff8a8a}
+
+/* indices */
+.hintbar{display:flex; gap:.5rem; flex-wrap:wrap; margin-top:.4rem; align-items:center}
+.hintbar .lab{color:var(--mute); font-size:.85rem; margin-right:.2rem}
+.hbtn{font:inherit; font-size:.85rem; cursor:pointer; border-radius:999px; padding:.35rem .8rem; border:1px solid; background:transparent; display:inline-flex; gap:.4rem; align-items:center; transition:.15s}
+.hbtn small{font-family:var(--mono); font-weight:700; opacity:.9}
+.hbtn.h0{color:#9cc8ff; border-color:#2f4c75} .hbtn.h0:hover{background:#15243a}
+.hbtn.h1{color:var(--amber2); border-color:#6b5225} .hbtn.h1:hover{background:#2a2312}
+.hbtn.h2{color:#ff9d8a; border-color:#7a3030} .hbtn.h2:hover{background:#2e1515}
+.hint{margin-top:.6rem; border-radius:10px; padding:.7rem .9rem; font-size:.93rem; color:#cfd6e3; background:#141a24; border:1px solid #2c3546; border-left-width:4px}
+.hint.h0{border-left-color:var(--blue)} .hint.h1{border-left-color:var(--amber)} .hint.h2{border-left-color:var(--red)}
+.hint b.t{display:inline-block; margin-right:.3rem}
+.hint.h0 b.t{color:#9cc8ff} .hint.h1 b.t{color:var(--amber2)} .hint.h2 b.t{color:#ff9d8a}
+.hint pre{margin:.5rem 0 0; white-space:pre-wrap; font-family:var(--mono); font-size:.86rem; color:#a9e1ff}
+.tools{display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.4rem}
+.tool{font-family:var(--mono); font-size:.82rem; padding:.15rem .6rem; border-radius:7px; background:#1c2a40; color:#cfe3ff; border:1px solid #2f4c75}
+.tries{color:var(--mute); font-size:.85rem; margin-left:auto}
+
+.solved-line{display:flex; align-items:center; gap:1rem; flex-wrap:wrap; margin-top:1rem}
+.stamp{font-family:var(--type); font-weight:700; letter-spacing:.15em; color:var(--green); border:3px solid var(--green); padding:.15rem .7rem; border-radius:6px; transform:rotate(-6deg); display:inline-block; text-transform:uppercase; animation:stamp .45s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes stamp{from{transform:rotate(-6deg) scale(2.2); opacity:0} to{transform:rotate(-6deg) scale(1); opacity:1}}
+.given{font-family:var(--mono); background:#10251c; color:#9ff0c6; padding:.25rem .6rem; border-radius:8px}
+
+/* ---------- fin ---------- */
+.final{margin-top:1.6rem; text-align:center}
+.final .big-stamp{display:inline-block; font-family:var(--type); font-size:clamp(1.8rem,6vw,3.2rem); font-weight:800; color:var(--red); border:6px double var(--red); padding:.3rem 1.4rem; transform:rotate(-8deg); letter-spacing:.12em; margin:1.2rem 0 1.4rem; animation:stamp .6s cubic-bezier(.2,1.6,.4,1) both}
+.rank{font-family:var(--type); font-size:1.5rem; color:var(--amber2); margin:.2rem 0 .2rem}
+.rank-sub{color:var(--mute); margin:0 0 1rem}
+.stats{display:flex; justify-content:center; gap:1rem; flex-wrap:wrap; margin:1.2rem 0}
+.stat{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:.8rem 1.2rem; min-width:130px}
+.stat b{display:block; font-size:1.6rem; color:var(--amber2); font-family:var(--type)}
+.stat span{color:var(--mute); font-size:.82rem}
+.badges{display:flex; justify-content:center; flex-wrap:wrap; gap:.8rem; margin:1.2rem 0}
+.badge{width:170px; padding:.9rem .7rem; border-radius:14px; border:1px solid var(--line); background:var(--panel); opacity:.38; filter:grayscale(1)}
+.badge.on{opacity:1; filter:none; border-color:#6b5225; background:linear-gradient(180deg,#2a2312,#1b202b)}
+.badge .ico{font-size:2rem}
+.badge b{display:block; font-size:.95rem}
+.badge span{font-size:.78rem; color:var(--mute)}
+.final .paper{text-align:left; max-width:720px; margin:1.4rem auto}
+.cert{max-width:760px; margin:2rem auto 0; background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:1.4rem; text-align:left}
+.cert h3{margin:0 0 .3rem; font-size:1.15rem}
+.cert p{margin:.2rem 0 1rem; color:var(--mute)}
+.cert-form{display:flex; gap:.6rem; flex-wrap:wrap}
+.cert-form input{flex:1 1 180px}
+.cert-preview{margin-top:1.2rem}
+.cert-preview img{width:100%; border-radius:6px; box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.cert-err{color:#ff8a8a; margin-top:.6rem; min-height:1.2em}
+
+/* ---------- tiroir schéma ---------- */
+.drawer-bg{position:fixed; inset:0; background:rgba(0,0,0,.55); opacity:0; pointer-events:none; transition:.25s; z-index:40}
+.drawer{position:fixed; top:0; right:0; height:100%; width:min(520px,100%); background:var(--bg2); border-left:1px solid var(--line); transform:translateX(100%); transition:transform .3s ease; z-index:41; display:flex; flex-direction:column}
+.open .drawer-bg{opacity:1; pointer-events:auto}
+.open .drawer{transform:none}
+.drawer-top{display:flex; align-items:center; justify-content:space-between; padding:1rem 1.2rem; border-bottom:1px solid var(--line)}
+.drawer-top h2{margin:0; font-size:1.1rem}
+.drawer-content{overflow:auto; padding:1rem 1.2rem 2rem}
+.tbl{border:1px solid var(--line); border-radius:12px; margin-bottom:.9rem; overflow:hidden; background:var(--panel)}
+.tbl h4{margin:0; padding:.55rem .85rem; font-family:var(--mono); font-size:.95rem; background:#222a39; display:flex; justify-content:space-between; align-items:center; gap:.5rem}
+.tbl h4 button{font:inherit; font-size:.72rem; font-family:var(--sans); cursor:pointer; background:transparent; border:1px solid #3a465c; color:var(--mute); border-radius:6px; padding:.1rem .45rem}
+.tbl h4 button:hover{color:var(--amber2); border-color:var(--amber)}
+.tbl ul{list-style:none; margin:0; padding:.4rem .85rem .6rem}
+.tbl li{display:flex; gap:.6rem; font-size:.86rem; padding:.16rem 0; border-bottom:1px dotted #2b3343}
+.tbl li:last-child{border-bottom:0}
+.tbl li code{background:none; padding:0; color:#cfe3ff; min-width:9.5em}
+.tbl li .t{color:var(--mute); font-family:var(--mono); font-size:.78rem; min-width:4.5em}
+.tbl li .c{color:#aab3c2; font-size:.8rem}
+.pk{color:var(--amber2) !important}
+.fk{color:#8fd0ff !important}
+.legend{font-size:.82rem; color:var(--mute); margin-bottom:1rem}
+.toast{position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(30px); opacity:0; z-index:60; background:#222a39; border:1px solid var(--line); padding:.6rem 1rem; border-radius:10px; transition:.25s; font-size:.95rem}
+.toast.show{opacity:1; transform:translateX(-50%)}
+.toast.good{border-color:#1f5a3f; color:#9ff0c6}
+.toast.bad{border-color:#7a3030; color:#ffb4a6}
+
+footer{color:var(--mute); text-align:center; font-size:.8rem; padding:2rem 1rem; position:relative; z-index:1}
+
+@media (max-width:820px){
+  .hero{grid-template-columns:1fr}
+  .hero-art{display:none}
+  .howto{grid-template-columns:1fr}
+  .bar .btn .lbl{display:none}
+  .paper{padding:1.3rem 1.1rem}
+  .step-head{flex-wrap:wrap}
+  .tries{margin-left:0; width:100%}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none !important; transition:none !important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <div class="logo">
+      <svg class="gem" viewBox="0 0 64 64" aria-hidden="true">
+        <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fd3ff"/><stop offset="1" stop-color="#2557d6"/></linearGradient></defs>
+        <path d="M32 4 C20 22 12 32 12 42 a20 20 0 0 0 40 0 C52 32 44 22 32 4z" fill="url(#g1)"/>
+        <path d="M24 40 a9 9 0 0 0 9 9" stroke="#fff" stroke-opacity=".6" stroke-width="3" fill="none" stroke-linecap="round"/>
+      </svg>
+      <div><small>Dossier n° 2026-1114 · Confidentiel</small><b>L'affaire de la Larme d'Azur</b></div>
+    </div>
+    <div class="score" id="score" title="Votre score">🏆 <b id="scoreVal">0</b> <small id="scoreMax">pts</small></div>
+    <button class="btn" id="btnSchema" title="Schéma de la base"><span>🗂️</span><span class="lbl">Schéma de la base</span></button>
+    <button class="btn ghost" id="btnReset" title="Recommencer l'enquête"><span>↺</span><span class="lbl">Recommencer</span></button>
+  </div>
+  <div class="progress" id="progress"></div>
+</header>
+
+<main>
+  <section class="hero">
+    <div>
+      <div class="kicker">Enquête SQL · 13 étapes</div>
+      <h1>Qui a volé la <em>Larme d'Azur</em>&nbsp;?</h1>
+      <p>Valombre, dimanche 15 novembre 2026. La pluie n'a pas cessé depuis trois jours, et le plus beau saphir du musée Lavoisier a disparu.</p>
+      <p>Vous êtes <strong>détective privé</strong>. Votre seule arme : une copie de la base de données de la police… et le langage <strong>SQL</strong>.</p>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <svg viewBox="0 0 200 200">
+        <defs>
+          <linearGradient id="gA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9e6ff"/><stop offset=".5" stop-color="#3d7bf0"/><stop offset="1" stop-color="#16308a"/></linearGradient>
+          <radialGradient id="gB" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#4f8cff" stop-opacity=".35"/><stop offset="1" stop-color="#4f8cff" stop-opacity="0"/></radialGradient>
+        </defs>
+        <circle cx="100" cy="110" r="95" fill="url(#gB)"/>
+        <path d="M100 18 C70 64 50 92 50 122 a50 50 0 0 0 100 0 C150 92 130 64 100 18z" fill="url(#gA)"/>
+        <path d="M100 18 L78 120 L100 172 L122 120z" fill="#fff" fill-opacity=".12"/>
+        <path d="M50 122 L78 120 L100 172 M150 122 L122 120" stroke="#fff" stroke-opacity=".25" fill="none"/>
+        <path d="M70 128 a30 30 0 0 0 28 28" stroke="#fff" stroke-opacity=".7" stroke-width="5" fill="none" stroke-linecap="round"/>
+      </svg>
+    </div>
+  </section>
+
+  <div id="intro">
+    <div class="paper">
+      <h3>Lettre reçue ce matin</h3>
+      <p>Monsieur, Madame le détective,</p>
+      <p>Dans la nuit du <strong>samedi 14 novembre 2026</strong>, la « Larme d'Azur », un saphir de 48 carats, a été dérobée dans la salle des gemmes du musée Lavoisier, à Valombre. La police piétine et l'assureur menace de ne pas nous rembourser.</p>
+      <p>Mon cousin, l'inspecteur Ravel, a accepté de vous remettre — très discrètement — une copie de la base de données du commissariat : <code>enquete_valombre.db</code>. Rapports, témoignages, permis de conduire, véhicules, appels téléphoniques… tout y est.</p>
+      <p>Je compte sur vous pour retrouver le voleur <em>et</em> la personne qui se cache derrière lui.</p>
+      <p class="sign">Hélène Ardent, directrice du musée Lavoisier</p>
+    </div>
+
+    <p class="center dl">
+      <a class="btn primary" href="enquete_valombre.db" download="enquete_valombre.db">⬇️ Télécharger la base <code>enquete_valombre.db</code></a>
+      <small>Fichier SQLite · ~1 Mo</small>
+    </p>
+
+    <div class="howto">
+      <div class="tile"><b>1 · Ouvrez la base</b><p>Avec <em>DB Browser for SQLite</em>, <em>sqliteonline.com</em>, l'extension SQLite de VS Code ou Python. Onglet « Exécuter le SQL ».</p></div>
+      <div class="tile"><b>2 · Interrogez-la</b><p>Chaque étape pose une question. Écrivez une requête SQL, lisez attentivement les résultats… il y a des pièges !</p></div>
+      <div class="tile"><b>3 · Validez</b><p>Saisissez la réponse ici (nombre, nom, plaque…). Majuscules, accents et tirets ne comptent pas.</p></div>
+    </div>
+
+    <div class="bareme" id="bareme"></div>
+    <p class="center"><button class="btn primary" id="btnStart">🔎 Ouvrir le dossier</button></p>
+  </div>
+
+  <section class="steps" id="steps" aria-live="polite"></section>
+  <section id="final"></section>
+</main>
+
+<footer>Tous les personnages, lieux et faits sont fictifs. · Progression enregistrée dans ce navigateur.</footer>
+
+<div id="drawerWrap">
+  <div class="drawer-bg" id="drawerBg"></div>
+  <aside class="drawer" aria-label="Schéma de la base de données">
+    <div class="drawer-top"><h2>🗂️ Schéma de <code>enquete_valombre.db</code></h2><button class="btn ghost" id="btnClose">✕</button></div>
+    <div class="drawer-content" id="schema"></div>
+  </aside>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===================== Empreintes des réponses (générées par generer.py) ===================== */
+const H = /*HASHES*/{"q1": ["a58680fc32f559156f15e93cb39d988547df6ed24d6b2ba0e2dcc74a50cbf410"], "q2": ["e815a3a0fda0d0b9702fb2bfd01c9466a6addb49e018b3265df6b5aba41ede84"], "q3": ["b45e4bfecd84c367e61106334ca50c82d995a69b7f050f3ee5e27d2f38d822e0"], "q4": ["97019ef134b6cc0f6266fc647ef8a7ae302de437d0252c36805f4c38be1d1fdd", "de4ffaaa96cab522d3f3a1693585a523ca4befa0d6050090792fd13ef1103373", "ecc4400acdaee3439537600f9292c8bc829f538979d9ebfd553e4703698bd0bd"], "q5": ["08505d8b366fc1d7454603de8a5257d265766bfd96dcf427d9c9564c8307d0c8", "34ba39438a1e597a799183e5b12da374b89541e455b138590e6e2fd8d27dec7a", "a31b5f44b42e7f874c50d995c6ee1848d8098b3dc1b8e015944f45a64e870cec"], "q6": ["12f61bcfa795fda29425c0093009db1630ea8768ab943ff150ed7a81b44953a4"], "q7": ["8d21de215d3146cc5dc89a8bb25d50377b0b09295ce64eec24e59b3ceb5ddfd8"], "q8": ["f60e51159aa0fbd651885ffb9df550f56c175aa08cd838ea40c87cfaf4c4d67e"], "q9": ["d91c7e497ab9a6c0bdb0b19a874f7cfdd75c5d109352a2e5e4013bf3cf3dda82"], "q10": ["28cc20e17b6945f3e0b6f5c38e8bd522af2730b096b7a4bcb82a1c1672c68268"], "q11": ["72c947988511f2117d6debc6cf79a6f974446d867afde9af34744ce569e11886"], "q12": ["e12bf91715242c0bd487cd3cc390a31c702b408fa39328a82cd368d38aaa9f20"], "q13": ["71896d3420c5208a84c6da3b4957e83990f63dbafad4925e53880f31bcde0705", "ab1a0b95c99e0e94e30626ab5fdb67d5cfc30dcd13553802a7354e59ebf8cb13", "f834491a9deba5df61cde23ff70cf34d755e47e4bfd14ebe41a532f6178f0446"]}/*FIN_HASHES*/;
+const SEL = "valombre";
+
+/* ===================== Barème ===================== */
+const BASE = {"échauffement":50, "facile":100, "intermédiaire":150, "avancé":200, "difficile":250, "expert":300};
+const HINTS = [   // petit → gros : coût en pourcentage des points de l'étape
+  {key:"h0", ico:"🧰", name:"Outils",       pct:.10, desc:"les mots-clés SQL à utiliser"},
+  {key:"h1", ico:"🧭", name:"Piste",        pct:.25, desc:"la démarche à suivre"},
+  {key:"h2", ico:"🔑", name:"Gros indice",  pct:.50, desc:"la requête presque complète"},
+];
+const ERR = 10;        // points perdus par mauvaise réponse
+const FLOOR = .10;     // une étape réussie rapporte au moins 10 % de ses points
+const SIGNATAIRE = "Fabien LIERVILLE";
+const SIGNATURE = "Fabien Lierville";
+
+/* ===================== Schéma ===================== */
+const SCHEMA = [
+  ["personne", "Toutes les personnes connues des services", [
+    ["id","INTEGER","pk",""],["prenom","TEXT","",""],["nom","TEXT","",""],["sexe","TEXT","","'F' ou 'M'"],
+    ["date_naissance","TEXT","","AAAA-MM-JJ"],["adresse_num","INTEGER","","n° dans la rue"],["adresse_rue","TEXT","",""],
+    ["ville","TEXT","",""],["telephone","TEXT","","ex. '06 12 34 56 78'"],["num_permis","TEXT","fk","→ permis · NULL si pas de permis"]]],
+  ["permis", "Permis de conduire (avec signalement physique)", [
+    ["num_permis","TEXT","pk",""],["date_delivrance","TEXT","",""],["categorie","TEXT","",""],
+    ["taille_cm","INTEGER","","en centimètres"],["couleur_yeux","TEXT","",""],["couleur_cheveux","TEXT","","brun, blond, roux…"]]],
+  ["vehicule", "Carte grise", [
+    ["immatriculation","TEXT","pk","format AB-123-CD"],["marque","TEXT","",""],["modele","TEXT","",""],
+    ["couleur","TEXT","",""],["annee","INTEGER","",""],["id_proprietaire","INTEGER","fk","→ personne.id"]]],
+  ["rapport_police", "Faits signalés", [
+    ["id","INTEGER","pk",""],["date_crime","TEXT","","AAAA-MM-JJ"],["heure","TEXT","","HH:MM"],["ville","TEXT","",""],
+    ["type_crime","TEXT","","vol, cambriolage…"],["description","TEXT","",""]]],
+  ["temoignage", "Auditions", [
+    ["id","INTEGER","pk",""],["id_rapport","INTEGER","fk","→ rapport_police.id"],["id_personne","INTEGER","fk","→ personne.id"],
+    ["date_audition","TEXT","",""],["declaration","TEXT","",""]]],
+  ["abonnement_salle", "Abonnements aux salles de sport", [
+    ["num_carte","TEXT","pk","ex. TG-12345"],["id_personne","INTEGER","fk","→ personne.id"],["salle","TEXT","",""],
+    ["formule","TEXT","",""],["date_debut","TEXT","",""],["date_fin","TEXT","",""]]],
+  ["passage_salle", "Badgeages à l'entrée des salles", [
+    ["id","INTEGER","pk",""],["num_carte","TEXT","fk","→ abonnement_salle"],["date_passage","TEXT","",""],
+    ["heure_entree","TEXT","","HH:MM"],["heure_sortie","TEXT","","HH:MM"]]],
+  ["appel", "Relevés téléphoniques", [
+    ["id","INTEGER","pk",""],["numero_appelant","TEXT","",""],["numero_appele","TEXT","",""],
+    ["date_appel","TEXT","",""],["heure","TEXT","","HH:MM:SS"],["duree_s","INTEGER","","durée en secondes"]]],
+  ["billet_musee", "Billets nominatifs des musées", [
+    ["id_billet","INTEGER","pk",""],["id_personne","INTEGER","fk","→ personne.id"],["musee","TEXT","",""],
+    ["date_visite","TEXT","",""],["heure_entree","TEXT","",""],["tarif","TEXT","",""]]],
+];
+
+/* ===================== Étapes =====================
+   tools : indice « Outils » (petit)  ·  hints[0] : « Piste » (moyen)  ·  hints[1] : « Gros indice »  */
+const STEPS = [
+ { t:"Prise en main", lvl:"échauffement", type:"nombre",
+   story:`<p>L'inspecteur Ravel vous a glissé une clé USB dans la main : « Fais attention, c'est la base entière. Prends le temps de la découvrir. »</p>
+          <p>Ouvrez <code>enquete_valombre.db</code> et jetez un œil aux tables (le bouton <b>🗂️ Schéma</b> en haut les décrit toutes).</p>`,
+   q:"Combien de personnes sont enregistrées dans la base ?",
+   tools:["SELECT","COUNT(*)","FROM"],
+   hints:["Il existe une fonction d'agrégation qui compte les lignes d'une table. Toutes les personnes sont dans la même table.",
+          "<pre>SELECT COUNT(*) FROM nom_de_la_table;</pre>"] },
+
+ { t:"Une ville agitée", lvl:"facile", type:"nombre",
+   story:`<p>Avant de vous concentrer sur le musée, Ravel veut que vous preniez la température : « Novembre a été chargé à Valombre, tu vas voir. »</p>
+          <p class="note">Les dates sont stockées sous forme de texte <code>AAAA-MM-JJ</code>. Bonne nouvelle : dans ce format, l'ordre alphabétique est aussi l'ordre chronologique.</p>`,
+   q:"Combien de faits (tous types confondus) ont été signalés à Valombre en novembre 2026 ?",
+   tools:["COUNT(*)","WHERE","AND","BETWEEN … AND …"],
+   hints:["Il faut deux conditions : la ville ET la période. Attention aux autres villes de la base, et aux faits du 31 octobre ou du 1er décembre !",
+          "<pre>SELECT COUNT(*) FROM rapport_police\nWHERE ville = '...'\n  AND date_crime BETWEEN '2026-11-01' AND '2026-11-30';</pre>"] },
+
+ { t:"Le rapport", lvl:"facile", type:"nombre",
+   story:`<p>Le vol a eu lieu dans la nuit du <b>14 novembre 2026</b>, à <b>Valombre</b>. Il doit bien exister un rapport de police à ce sujet.</p>
+          <p>Méfiez-vous : ce jour-là, Valombre n'a pas connu qu'un seul vol…</p>`,
+   q:"Quel est le numéro (id) du rapport de police concernant le vol au musée ?",
+   tools:["WHERE","AND","LIKE '%mot%'"],
+   hints:["Filtrez d'abord sur la date, la ville et le type de crime, puis lisez les descriptions : un seul parle du musée.",
+          "<pre>SELECT id, description FROM rapport_police\nWHERE date_crime = '2026-11-14' AND ville = '...'\n  AND description LIKE '%musée%';</pre>Le <code>%</code> remplace n'importe quelle suite de caractères."] },
+
+ { t:"Le gardien de nuit", lvl:"facile", type:"nom", ph:"Nom de famille",
+   story:`<p>La description du rapport est maigre, mais elle mentionne deux témoins. Le policier n'a pas pris la peine de noter leurs noms… seulement des indications sur leurs adresses. Lisez-la attentivement.</p>`,
+   q:"Quel est le nom de famille du gardien de nuit ?",
+   tools:["WHERE","ORDER BY … DESC","LIMIT 1"],
+   hints:["« Le plus grand numéro » : triez les habitants de la rue par numéro, du plus grand au plus petit. Et vérifiez bien la ville : une rue du même nom existe ailleurs…",
+          "<pre>SELECT * FROM personne\nWHERE adresse_rue = '...' AND ville = '...'\nORDER BY adresse_num DESC\nLIMIT 1;</pre>"] },
+
+ { t:"La joggeuse", lvl:"facile", type:"nom", ph:"Nom de famille",
+   story:`<p>Deuxième témoin : une joggeuse matinale. Ravel vous prévient : « Des Inès, il y en a plusieurs dans le coin. »</p>`,
+   q:"Quel est le nom de famille d'Inès, la joggeuse ?",
+   tools:["WHERE","AND","="],
+   hints:["Trois critères : le prénom, la rue et la ville.",
+          "<pre>SELECT * FROM personne\nWHERE prenom = 'Inès' AND adresse_rue = '...' AND ville = '...';</pre>Attention aux accents : <code>'Inès'</code> et <code>'Ines'</code> sont deux chaînes différentes. Et <code>LIKE '%nès'</code> attrape aussi les Agnès !"] },
+
+ { t:"Ce qu'ils ont vu", lvl:"intermédiaire", type:"nombre",
+   story:`<p>Vous avez les identités de vos deux témoins. Leurs déclarations sont dans la table <code>temoignage</code>, reliée au rapport et aux personnes.</p>
+          <p>Lisez-les attentivement : chaque détail compte pour la suite.</p>`,
+   q:"D'après les témoignages, combien de cartes d'adhérent de la salle concernée correspondent au numéro aperçu par le gardien ?",
+   tools:["JOIN … ON …","LIKE 'début%'","COUNT(*)"],
+   hints:["Affichez les déclarations avec le nom de leur auteur, puis cherchez les cartes dans <code>abonnement_salle</code>. « Commence par » : où placer le <code>%</code> ? (<code>'%48%'</code> ramènerait des cartes d'autres salles.)",
+          "<pre>SELECT p.prenom, p.nom, t.declaration\nFROM temoignage t\nJOIN personne p ON p.id = t.id_personne\nWHERE t.id_rapport = ...;\n\nSELECT COUNT(*) FROM abonnement_salle\nWHERE num_carte LIKE 'TG-48%';</pre>"] },
+
+ { t:"Abonnement en cours", lvl:"intermédiaire", type:"nombre",
+   story:`<p>Inès est formelle : l'homme <em>était encore abonné</em>. Son abonnement devait donc être valide au moment du vol.</p>
+          <p>Regardez de près les colonnes <code>date_debut</code> et <code>date_fin</code> de ces cartes avant de compter.</p>`,
+   q:"Parmi ces cartes, combien avaient un abonnement valide le 14 novembre 2026 ?",
+   tools:["<=  >=","OR","IS NULL","( … )"],
+   hints:["Un abonnement est valide s'il a commencé avant le 14/11 ET (s'il se termine après OU s'il n'a pas de date de fin). Certaines <code>date_fin</code> sont vides (NULL) : que signifie un abonnement sans date de fin ?",
+          "On ne teste jamais une valeur vide avec <code>= NULL</code> : <pre>WHERE num_carte LIKE 'TG-48%'\n  AND date_debut <= '2026-11-14'\n  AND (date_fin >= '2026-11-14' OR date_fin IS NULL)</pre>Les parenthèses sont indispensables !"] },
+
+ { t:"Lundi soir, à la salle", lvl:"intermédiaire", type:"nombre",
+   story:`<p>Inès a croisé le suspect à la salle le <b>lundi 9 novembre, entre 18h et 20h</b>. La salle enregistre chaque passage de carte dans <code>passage_salle</code>.</p>`,
+   q:"Parmi les adhérents à carte valide trouvés à l'étape précédente, combien étaient à la salle le 9 novembre entre 18h et 20h ?",
+   tools:["JOIN … ON …","comparaison d'heures 'HH:MM'"],
+   hints:["Joignez <code>abonnement_salle</code> et <code>passage_salle</code> sur <code>num_carte</code>, en gardant TOUTES les conditions de validité de l'étape précédente.",
+          "Une personne était présente pendant le créneau si elle est <b>entrée avant 20h</b> et <b>sortie après 18h</b> : <pre>AND ps.date_passage = '2026-11-09'\nAND ps.heure_entree < '20:00'\nAND ps.heure_sortie > '18:00'</pre>"] },
+
+ { t:"La voiture grise", lvl:"avancé", type:"plaque", ph:"Immatriculation (ex. AB-123-CD)",
+   story:`<p>Le gardien a vu le fuyard monter dans une voiture grise. Il n'a lu que la fin de la plaque.</p>
+          <p>Croisez vos suspects avec la table <code>vehicule</code>.</p>`,
+   q:"Quelle est l'immatriculation du véhicule du suspect ?",
+   tools:["JOIN (× 3)","LIKE '%fin'"],
+   hints:["Chaînez les jointures : abonnement_salle → passage_salle, abonnement_salle → personne, personne → vehicule. « Se termine par » : le <code>%</code> se place au début.",
+          "<pre>SELECT v.immatriculation, p.nom\nFROM abonnement_salle a\nJOIN passage_salle ps ON ps.num_carte = a.num_carte\nJOIN personne p ON p.id = a.id_personne\nJOIN vehicule v ON v.id_proprietaire = p.id\nWHERE ... -- conditions des étapes 7 et 8\n  AND v.immatriculation LIKE '%KZ';</pre>"] },
+
+ { t:"Le propriétaire", lvl:"avancé", type:"texte", ph:"Numéro de permis",
+   story:`<p>Vous tenez une plaque. Reste à savoir à qui elle appartient. Ravel a besoin d'un numéro de permis pour lancer l'interpellation.</p>`,
+   q:"Quel est le numéro de permis du propriétaire de ce véhicule ?",
+   tools:["JOIN … ON …","WHERE"],
+   hints:["La colonne <code>id_proprietaire</code> de <code>vehicule</code> renvoie vers <code>personne.id</code>. Notez aussi son <b>id</b> et son <b>téléphone</b>, ils serviront.",
+          "<pre>SELECT p.*\nFROM vehicule v\nJOIN personne p ON p.id = v.id_proprietaire\nWHERE v.immatriculation = '...';</pre>"] },
+
+ { t:"L'audition", lvl:"difficile", type:"nombre",
+   story:`<p><b>Lundi 16 novembre, 7h00.</b> Grâce à vous, la police interpelle le suspect à son domicile. Le saphir n'est pas chez lui. Après plusieurs heures, il finit par parler.</p>
+          <p>Son audition a été ajoutée à la table <code>temoignage</code>. Retrouvez-la grâce à l'identifiant du suspect et lisez-la attentivement.</p>`,
+   q:"Combien de numéros différents (hors numéros masqués) ont appelé le voleur entre le 7 et le 13 novembre 2026 inclus ?",
+   tools:["COUNT(DISTINCT …)","BETWEEN","IS NOT NULL"],
+   hints:["Le voleur a <em>reçu</em> les appels : son numéro est dans <code>numero_appele</code>. Une même personne peut appeler plusieurs fois, et un numéro masqué est enregistré comme NULL.",
+          "<pre>SELECT COUNT(DISTINCT numero_appelant)\nFROM appel\nWHERE numero_appele = '...'\n  AND date_appel BETWEEN '2026-11-07' AND '2026-11-13'\n  AND numero_appelant IS NOT NULL;</pre>"] },
+
+ { t:"Portrait-robot", lvl:"difficile", type:"nombre",
+   story:`<p>Le voleur a décrit sa commanditaire. Le signalement physique (taille, couleur des cheveux) figure sur les permis de conduire.</p>
+          <p>Le lien entre un appel et une personne ? Le numéro de téléphone.</p>`,
+   q:"Parmi les personnes qui ont appelé le voleur pendant cette période, combien correspondent à la description ?",
+   tools:["JOIN (× 2)","BETWEEN","DISTINCT"],
+   hints:["Chaîne : <code>appel.numero_appelant = personne.telephone</code>, puis <code>personne.num_permis = permis.num_permis</code>. N'oubliez aucun critère : sexe, cheveux, taille.",
+          "<pre>SELECT DISTINCT p.prenom, p.nom, pe.taille_cm\nFROM appel a\nJOIN personne p ON p.telephone = a.numero_appelant\nJOIN permis pe ON pe.num_permis = p.num_permis\nWHERE a.numero_appele = '...'\n  AND a.date_appel BETWEEN '2026-11-07' AND '2026-11-13'\n  AND p.sexe = 'F' AND pe.couleur_cheveux = 'roux'\n  AND pe.taille_cm BETWEEN 170 AND 178;</pre>"] },
+
+ { t:"Le cerveau", lvl:"expert", type:"nom", ph:"Nom de famille",
+   story:`<p>Il reste un détail dans l'audition : la commanditaire a fait du <b>repérage au musée Lavoisier</b>, au moins trois fois <b>en octobre 2026</b>. Les billets des musées sont nominatifs…</p>`,
+   q:"Quel est le nom de famille de la commanditaire ?",
+   tools:["GROUP BY","HAVING","IN (SELECT …)"],
+   hints:["Comptez les visites par personne (<code>GROUP BY</code>) et gardez celles qui en ont au moins 3 (<code>HAVING</code>), en filtrant le bon musée et le bon mois. Piège : si votre requête joint à la fois les appels et les billets, chaque billet est répété autant de fois qu'il y a d'appels !",
+          "<pre>SELECT p.nom, COUNT(*)\nFROM personne p\nJOIN permis pe ON pe.num_permis = p.num_permis\nJOIN billet_musee b ON b.id_personne = p.id\nWHERE p.telephone IN (\n        SELECT numero_appelant FROM appel\n        WHERE numero_appele = '...'\n          AND date_appel BETWEEN '2026-11-07' AND '2026-11-13')\n  AND ... -- signalement\n  AND b.musee = 'Musée Lavoisier'\n  AND b.date_visite BETWEEN '2026-10-01' AND '2026-10-31'\nGROUP BY p.id\nHAVING COUNT(*) >= 3;</pre>"] },
+];
+
+/* ===================== SHA-256 (sans dépendance, fonctionne en file://) ===================== */
+function sha256(ascii){
+  function rr(v,a){return (v>>>a)|(v<<(32-a))}
+  const mp=Math.pow, maxWord=mp(2,32); let result="", i, j;
+  const words=[], bitLen=ascii.length*8; let hash=[]; const k=[]; let pc=0; const comp={};
+  for(let c=2; pc<64; c++){ if(!comp[c]){ for(i=0;i<313;i+=c) comp[i]=c; hash[pc]=(mp(c,.5)*maxWord)|0; k[pc++]=(mp(c,1/3)*maxWord)|0; } }
+  hash=hash.slice(0,8);
+  ascii+="\x80"; while(ascii.length%64-56) ascii+="\x00";
+  for(i=0;i<ascii.length;i++){ j=ascii.charCodeAt(i); words[i>>2]|=j<<((3-i)%4)*8; }
+  words[words.length]=((bitLen/maxWord)|0); words[words.length]=bitLen;
+  for(j=0;j<words.length;){
+    const w=words.slice(j,j+=16); const old=hash; hash=hash.slice(0,8);
+    for(i=0;i<64;i++){
+      const w15=w[i-15], w2=w[i-2], a=hash[0], e=hash[4];
+      const t1=hash[7]+(rr(e,6)^rr(e,11)^rr(e,25))+((e&hash[5])^((~e)&hash[6]))+k[i]
+        +(w[i]=(i<16)?w[i]:(w[i-16]+(rr(w15,7)^rr(w15,18)^(w15>>>3))+w[i-7]+(rr(w2,17)^rr(w2,19)^(w2>>>10)))|0);
+      const t2=(rr(a,2)^rr(a,13)^rr(a,22))+((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
+      hash=[(t1+t2)|0].concat(hash); hash[4]=(hash[4]+t1)|0;
+    }
+    for(i=0;i<8;i++) hash[i]=(hash[i]+old[i])|0;
+  }
+  for(i=0;i<8;i++) for(j=3;j+1;j--){ const b=(hash[i]>>(j*8))&255; result+=((b<16)?0:"")+b.toString(16); }
+  return result;
+}
+const norm = s => String(s).trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]/g,"");
+const check = (n, val) => (H["q"+n]||[]).includes(sha256(`${SEL}|${n}|${norm(val)}`));
+
+/* ===================== État ===================== */
+const KEY = "larme-azur-v2";
+const fresh = () => ({started:false, solved:{}, earned:{}, tries:{}, hints:{}, t0:null, t1:null, eleve:{prenom:"", nom:""}});
+let S; try{ S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)||"{}")); }catch(e){ S = fresh(); }
+const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString("fr-FR");
+const nbSolved = () => Object.keys(S.solved).length;
+
+/* ===================== Points ===================== */
+const base = n => BASE[STEPS[n-1].lvl];
+const hintCost = (n, h) => Math.round(base(n) * HINTS[h].pct);
+const used = n => S.hints[n] || [];
+const stepValue = n => {
+  const b = base(n);
+  const lost = used(n).reduce((a,h)=>a+hintCost(n,h),0) + ERR*(S.tries[n]||0);
+  return Math.max(Math.round(b*FLOOR), b - lost);
+};
+const MAX = STEPS.reduce((a,_,i)=>a+base(i+1),0);
+const total = () => Object.keys(S.solved).reduce((a,n)=>a+(S.earned[n]||0),0);
+const nbHints = () => Object.values(S.hints).reduce((a,l)=>a+l.length,0);
+const nbBig = () => Object.values(S.hints).reduce((a,l)=>a+(l.includes(2)?1:0),0);
+const nbErr = () => Object.values(S.tries).reduce((a,b)=>a+b,0);
+const minutes = () => S.t0 && S.t1 ? Math.max(1, Math.round((S.t1-S.t0)/60000)) : null;
+
+function rank(){
+  const p = total()/MAX;
+  if(p >= .90) return ["Détective légendaire", "Holmes lui-même vous demanderait conseil."];
+  if(p >= .75) return ["Fin limier", "Rien ne vous échappe, ou presque."];
+  if(p >= .55) return ["Enquêteur confirmé", "Du flair et de la méthode."];
+  if(p >= .35) return ["Inspecteur stagiaire", "Bonne enquête, avec un peu d'aide."];
+  return ["Apprenti détective", "L'essentiel : l'affaire est résolue !"];
+}
+function badges(){
+  const m = minutes();
+  return [
+    {ico:"🦉", name:"Œil de lynx",   desc:"Aucune mauvaise réponse",   on: nbErr()===0},
+    {ico:"🧠", name:"Autonome",      desc:"Aucun indice utilisé",      on: nbHints()===0},
+    {ico:"🛡️", name:"Sans filet",    desc:"Aucun gros indice",         on: nbBig()===0},
+    {ico:"⚡", name:"Éclair",         desc:"Enquête bouclée en moins d'une heure", on: m!==null && m < 60},
+  ];
+}
+
+/* ===================== Rendu ===================== */
+function renderScore(bump){
+  $("scoreVal").textContent = fmt(total());
+  $("scoreMax").textContent = "/ " + fmt(MAX) + " pts";
+  if(bump){ const s=$("score"); s.classList.remove("bump"); void s.offsetWidth; s.classList.add("bump"); }
+}
+function renderProgress(){
+  const cur = nbSolved();
+  $("progress").innerHTML = STEPS.map((_,i)=>`<span class="${i<cur?"done":(i===cur&&S.started?"cur":"")}" title="Étape ${i+1}"></span>`).join("");
+}
+function renderBareme(){
+  const lv = Object.entries(BASE).map(([k,v])=>`<div class="brow"><span>Étape « ${k} »</span><span class="plus">+${v}</span></div>`).join("");
+  const hi = HINTS.map(h=>`<div class="brow"><span>${h.ico} ${h.name} <small style="color:var(--mute)">(${h.desc})</small></span><span class="minus">−${h.pct*100} %</span></div>`).join("");
+  $("bareme").innerHTML = `<h3>🏆 Barème — ${fmt(MAX)} points à gagner</h3>
+    <div class="bareme-grid">${lv}${hi}<div class="brow"><span>❌ Mauvaise réponse</span><span class="minus">−${ERR} pts</span></div></div>
+    <p style="margin:.7rem 0 0;color:var(--mute);font-size:.88rem">Les indices se paient en pourcentage des points de l'étape. Une étape réussie rapporte toujours au moins ${FLOOR*100} % de ses points. À la fin : un rang, des badges et votre <b>certificat de réussite</b>.</p>`;
+}
+
+function hintHTML(n, h){
+  const s = STEPS[n-1], H_ = HINTS[h];
+  const content = h === 0 ? `Pour cette étape, vous aurez besoin de :<div class="tools">${s.tools.map(t=>`<span class="tool">${esc(t)}</span>`).join("")}</div>` : s.hints[h-1];
+  return `<div class="hint ${H_.key}"><b class="t">${H_.ico} ${H_.name}</b>${content}</div>`;
+}
+
+function stepHTML(i){
+  const s = STEPS[i], n = i+1, solved = S.solved[n] !== undefined, u = used(n);
+  const shown = [0,1,2].filter(h=>u.includes(h)).map(h=>hintHTML(n,h)).join("");
+  const buttons = HINTS.map((h,k)=> u.includes(k) ? "" :
+      `<button class="hbtn ${h.key}" data-hint="${n}" data-level="${k}" title="${esc(h.desc)}">${h.ico} ${h.name} <small>−${hintCost(n,k)}</small></button>`).join("");
+  const tries = S.tries[n] ? `${S.tries[n]} erreur${S.tries[n]>1?"s":""} (−${ERR*S.tries[n]} pts)` : "";
+  const body = solved
+    ? `${shown}<div class="solved-line"><span class="stamp">Validé</span><span>Votre réponse : <span class="given">${esc(S.solved[n])}</span></span></div>`
+    : `${shown}
+       <form class="answer" data-n="${n}" autocomplete="off">
+         <input id="in${n}" placeholder="${esc(s.ph || (s.type==="nombre"?"Un nombre":"Votre réponse"))}" aria-label="Réponse de l'étape ${n}" ${s.type==="nombre"?'inputmode="numeric"':''}>
+         <button class="btn primary" type="submit">Valider</button>
+       </form>
+       <div class="feedback" id="fb${n}"></div>
+       <div class="hintbar">${buttons ? `<span class="lab">Besoin d'aide ?</span>${buttons}` : ""}<span class="tries" id="tr${n}">${tries}</span></div>`;
+  return `<article class="step ${solved?"solved collapsed":""}" id="step${n}">
+    <div class="step-head" ${solved?`data-toggle="${n}"`:""}>
+      <div class="num">${solved?"✓":n}</div>
+      <h2>${esc(s.t)}<div class="lvl">Étape ${n}/${STEPS.length} · ${s.lvl}</div></h2>
+      <span class="pts" id="pts${n}">${solved ? `+${S.earned[n]} pts` : `${stepValue(n)} / ${base(n)} pts`}</span>
+      ${solved?'<span class="chev">▾</span>':""}
+    </div>
+    <div class="step-body">
+      <div class="story">${s.story}</div>
+      <div class="question"><div class="q">${s.q}</div>${body}</div>
+    </div>
+  </article>`;
+}
+
+function render(focus){
+  $("intro").style.display = S.started ? "none" : "";
+  renderProgress(); renderScore(false);
+  if(!S.started){ $("steps").innerHTML=""; $("final").innerHTML=""; return; }
+  const cur = nbSolved();
+  const keep = $("in"+(cur+1)) ? $("in"+(cur+1)).value : "";
+  let html = "";
+  for(let i=0; i<STEPS.length && i<=cur; i++) html += stepHTML(i);
+  $("steps").innerHTML = html;
+  if($("in"+(cur+1))) $("in"+(cur+1)).value = keep;
+  if(cur === STEPS.length){ if(!$("certPrenom")) $("final").innerHTML = finalHTML(); }
+  else $("final").innerHTML = "";
+  if(focus){
+    const el = cur < STEPS.length ? $("step"+(cur+1)) : $("final");
+    el && el.scrollIntoView({behavior:"smooth", block:"start"});
+    const inp = $("in"+(cur+1)); inp && setTimeout(()=>inp.focus({preventScroll:true}), 400);
+  }
+}
+
+function cap(s){ return String(s).trim().toLowerCase().replace(/(^|[\s'-])\p{L}/gu, m=>m.toUpperCase()); }
+
+function finalHTML(){
+  const [r, rs] = rank(), m = minutes();
+  return `<div class="final">
+    <div class="big-stamp">AFFAIRE CLASSÉE</div>
+    <div class="rank">🏅 ${r}</div><p class="rank-sub">${rs}</p>
+    <div class="stats">
+      <div class="stat"><b>${fmt(total())}</b><span>points sur ${fmt(MAX)}</span></div>
+      <div class="stat"><b>${nbErr()}</b><span>erreurs</span></div>
+      <div class="stat"><b>${nbHints()}</b><span>indices utilisés</span></div>
+      <div class="stat"><b>${m ?? "—"}</b><span>minutes</span></div>
+    </div>
+    <div class="badges">${badges().map(b=>`<div class="badge ${b.on?"on":""}"><div class="ico">${b.ico}</div><b>${b.name}</b><span>${b.desc}</span></div>`).join("")}</div>
+    <div class="paper">
+      <h3>Rapport de clôture</h3>
+      <p><b>Mardi 17 novembre 2026, 6h.</b> Sur la foi de votre enquête, la police perquisitionne le domicile de Mme <b>${esc(cap(S.solved[13]))}</b>, rue Lavoisier, à deux pas du musée.</p>
+      <p>Dans un coffre dissimulé derrière une bibliothèque, les enquêteurs retrouvent la Larme d'Azur, enveloppée dans un plan du musée annoté à la main. Confrontée aux relevés téléphoniques et à ses billets d'entrée, la suspecte finit par avouer : elle comptait revendre le saphir à un collectionneur étranger.</p>
+      <p>Le saphir a regagné sa vitrine. Mme Ardent vous remercie chaleureusement… et l'inspecteur Ravel vous a déjà rappelé : il a une autre affaire pour vous.</p>
+      <p class="sign">Inspecteur Ravel, commissariat de Valombre</p>
+    </div>
+    <div class="cert">
+      <h3>🎓 Votre certificat de réussite</h3>
+      <p>Indiquez votre prénom et votre nom tels qu'ils doivent apparaître sur le certificat (PDF).</p>
+      <form class="cert-form" id="certForm" autocomplete="off">
+        <input id="certPrenom" placeholder="Prénom" maxlength="40" value="${esc(S.eleve.prenom)}" required>
+        <input id="certNom" placeholder="Nom" maxlength="40" value="${esc(S.eleve.nom)}" required>
+        <button class="btn primary" type="submit" id="certBtn">📄 Générer le PDF</button>
+      </form>
+      <div class="cert-err" id="certErr"></div>
+      <div class="cert-preview" id="certPreview"></div>
+    </div>
+    <p style="margin-top:2rem"><button class="btn" id="btnReplay">↺ Rejouer l'enquête</button></p>
+  </div>`;
+}
+
+function renderSchema(){
+  $("schema").innerHTML = `<p class="legend"><span class="pk">■ clé primaire</span> · <span class="fk">■ clé étrangère</span> · Cliquez sur « copier » pour obtenir une requête d'aperçu.</p>` +
+  SCHEMA.map(([name, desc, cols]) => `<div class="tbl">
+     <h4><span>${name}</span><button data-copy="SELECT * FROM ${name} LIMIT 10;">copier</button></h4>
+     <ul><li style="color:var(--mute);font-size:.8rem;border:0">${esc(desc)}</li>
+     ${cols.map(([c,t,k,com])=>`<li><code class="${k}">${c}</code><span class="t">${t}</span><span class="c">${esc(com)}</span></li>`).join("")}
+     </ul></div>`).join("");
+}
+
+function toast(msg, kind){ const t=$("toast"); t.textContent=msg; t.className="toast show "+(kind||""); clearTimeout(t._h); t._h=setTimeout(()=>t.className="toast",2000); }
+
+const KO = ["Ce n'est pas ça. Relisez vos résultats…","Mauvaise piste, détective.","Non. Un piège vous a peut-être échappé.","Toujours pas. Vérifiez chaque condition de votre WHERE.","Raté. Un indice pourrait aider."];
+
+/* ===================== Certificat PDF (canvas → JPEG → PDF, sans bibliothèque) ===================== */
+const SERIF = "Georgia,'Times New Roman',Times,serif";
+const SANS = "'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
+const SCRIPT = "'Segoe Script','Lucida Handwriting','Brush Script MT','Apple Chancery','Snell Roundhand','URW Chancery L','Ink Free',cursive";
+
+function wrap(g, text, x, y, maxW, lh){
+  const words = text.split(" "); let line = "", lines = [];
+  for(const w of words){ const t = line ? line+" "+w : w; if(g.measureText(t).width > maxW && line){ lines.push(line); line = w; } else line = t; }
+  lines.push(line);
+  lines.forEach((l,i)=>g.fillText(l, x, y + i*lh));
+  return y + lines.length*lh;
+}
+function spaced(g, txt, sp){ if("letterSpacing" in g) g.letterSpacing = sp+"px"; }
+
+async function drawCertificate(prenom, nom){
+  const W = 2400, Hh = 1697, c = document.createElement("canvas");
+  c.width = W; c.height = Hh;
+  const g = c.getContext("2d");
+  try{ await document.fonts.load(`96px ${SCRIPT}`, SIGNATURE); }catch(e){}
+
+  // fond
+  const bg = g.createRadialGradient(W/2, Hh/2, 200, W/2, Hh/2, 1500);
+  bg.addColorStop(0, "#fffdf6"); bg.addColorStop(1, "#efe4c9");
+  g.fillStyle = bg; g.fillRect(0, 0, W, Hh);
+  g.save(); g.globalAlpha = .055; g.strokeStyle = "#1f2a44"; g.lineWidth = 2;
+  for(let r = 60; r < 1500; r += 24){ g.beginPath(); g.arc(W/2, Hh+260, r, 0, Math.PI*2); g.stroke(); }
+  g.restore();
+
+  // cadres
+  g.strokeStyle = "#1f2a44"; g.lineWidth = 16; g.strokeRect(48, 48, W-96, Hh-96);
+  g.strokeStyle = "#c9a24a"; g.lineWidth = 5; g.strokeRect(86, 86, W-172, Hh-172);
+  g.lineWidth = 2; g.strokeRect(102, 102, W-204, Hh-204);
+  for(const [x,y] of [[86,86],[W-86,86],[86,Hh-86],[W-86,Hh-86]]){
+    g.save(); g.translate(x,y); g.rotate(Math.PI/4);
+    g.fillStyle = "#c9a24a"; g.fillRect(-24,-24,48,48); g.fillStyle = "#1f2a44"; g.fillRect(-11,-11,22,22); g.restore();
+  }
+
+  g.textAlign = "center"; g.textBaseline = "alphabetic";
+  g.fillStyle = "#a8842f"; g.font = `600 32px ${SANS}`; spaced(g, "", 9);
+  g.fillText("VALOMBRE  ·  ENQUÊTE SQL  ·  DOSSIER N° 2026-1114", W/2, 235);
+  spaced(g, "", 0);
+  g.fillStyle = "#1f2a44"; g.font = `700 132px ${SERIF}`;
+  g.fillText("Certificat de réussite", W/2, 395);
+  g.fillStyle = "#6a5630"; g.font = `italic 54px ${SERIF}`;
+  g.fillText("« L'affaire de la Larme d'Azur »", W/2, 480);
+
+  g.fillStyle = "#555"; g.font = `42px ${SERIF}`;
+  g.fillText("Ce certificat est décerné à", W/2, 600);
+  const name = `${cap(prenom)} ${nom.trim().toUpperCase()}`;
+  let fs = 124; g.font = `700 ${fs}px ${SERIF}`;
+  while(g.measureText(name).width > 1800 && fs > 50){ fs -= 4; g.font = `700 ${fs}px ${SERIF}`; }
+  g.fillStyle = "#1f2a44"; g.fillText(name, W/2, 745);
+  g.strokeStyle = "#c9a24a"; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(W/2-700, 790); g.lineTo(W/2-30, 790); g.moveTo(W/2+30, 790); g.lineTo(W/2+700, 790); g.stroke();
+  g.save(); g.translate(W/2, 790); g.rotate(Math.PI/4); g.fillStyle = "#c9a24a"; g.fillRect(-11,-11,22,22); g.restore();
+
+  g.fillStyle = "#333"; g.font = `40px ${SERIF}`;
+  wrap(g, "pour avoir résolu les 13 étapes de l'enquête et démontré sa maîtrise du langage SQL : sélection et filtrage " +
+          "(SELECT, WHERE, LIKE), tri (ORDER BY), comparaison de dates, valeurs NULL, jointures entre tables, " +
+          "agrégation (COUNT, GROUP BY, HAVING) et sous-requêtes.", W/2, 885, 1760, 60);
+
+  // bloc score (gauche)
+  const [r] = rank(), bOn = badges().filter(b=>b.on).map(b=>b.name);
+  const lx = 520;
+  g.fillStyle = "#a8842f"; g.font = `600 30px ${SANS}`; spaced(g, "", 6); g.fillText("SCORE", lx, 1205); spaced(g, "", 0);
+  g.fillStyle = "#1f2a44"; g.font = `700 96px ${SERIF}`; g.fillText(`${fmt(total())} pts`, lx, 1305);
+  g.fillStyle = "#666"; g.font = `34px ${SERIF}`; g.fillText(`sur ${fmt(MAX)} points possibles`, lx, 1358);
+  g.fillStyle = "#6a5630"; g.font = `italic 600 46px ${SERIF}`; g.fillText(`Rang : ${r}`, lx, 1428);
+  if(bOn.length){ g.fillStyle = "#777"; g.font = `30px ${SANS}`; g.fillText("Badges : " + bOn.join(" · "), lx, 1480); }
+  const date = new Date().toLocaleDateString("fr-FR", {day:"numeric", month:"long", year:"numeric"});
+  g.fillStyle = "#777"; g.font = `30px ${SANS}`; g.fillText(`Délivré le ${date}`, lx, 1530);
+
+  // sceau (centre)
+  const cx = W/2, cy = 1340;
+  g.save();
+  g.fillStyle = "#c9a24a"; g.beginPath();
+  for(let k = 0; k < 48; k++){ const a = k*Math.PI/24, rr = k%2 ? 150 : 168; g.lineTo(cx+rr*Math.cos(a), cy+rr*Math.sin(a)); }
+  g.closePath(); g.fill();
+  g.fillStyle = "#1f2a44"; g.beginPath(); g.arc(cx, cy, 136, 0, Math.PI*2); g.fill();
+  g.strokeStyle = "#c9a24a"; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, 122, 0, Math.PI*2); g.stroke();
+  const gem = g.createLinearGradient(cx-50, cy-90, cx+50, cy+40);
+  gem.addColorStop(0, "#b9e6ff"); gem.addColorStop(.5, "#3d7bf0"); gem.addColorStop(1, "#16308a");
+  g.fillStyle = gem; g.beginPath();
+  g.moveTo(cx, cy-92); g.bezierCurveTo(cx-30, cy-46, cx-48, cy-22, cx-48, cy+6);
+  g.arc(cx, cy+6, 48, Math.PI, 0, true); g.bezierCurveTo(cx+48, cy-22, cx+30, cy-46, cx, cy-92); g.fill();
+  g.fillStyle = "#f3c76f"; g.font = `700 30px ${SANS}`; spaced(g, "", 5); g.fillText("RÉSOLU", cx, cy+96); spaced(g, "", 0);
+  g.restore();
+
+  // signature (droite)
+  const sx = 1880;
+  g.save(); g.translate(sx, 1330); g.rotate(-0.07);
+  g.fillStyle = "#1b2a6b"; g.font = `92px ${SCRIPT}`;
+  let sw = g.measureText(SIGNATURE).width;
+  if(sw > 560){ g.font = `${Math.floor(92*560/sw)}px ${SCRIPT}`; sw = 560; }
+  g.fillText(SIGNATURE, 0, 0);
+  g.strokeStyle = "#1b2a6b"; g.lineWidth = 4; g.lineCap = "round";
+  g.beginPath(); g.moveTo(-sw/2 + 20, 34); g.bezierCurveTo(-sw/6, 70, sw/3, 10, sw/2 + 40, 28); g.stroke();
+  g.restore();
+  g.strokeStyle = "#1f2a44"; g.lineWidth = 2; g.beginPath(); g.moveTo(sx-290, 1415); g.lineTo(sx+290, 1415); g.stroke();
+  g.fillStyle = "#1f2a44"; g.font = `600 36px ${SANS}`; spaced(g, "", 3); g.fillText(SIGNATAIRE, sx, 1465); spaced(g, "", 0);
+
+  return c;
+}
+
+function pdfFromJpeg(jpeg, w, h){
+  const enc = new TextEncoder(), parts = [], off = [];
+  let len = 0;
+  const push = x => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (i, body) => { off[i] = len; push(`${i} 0 obj\n${body}\nendobj\n`); };
+  const PW = 841.89, PH = 595.28;
+  push("%PDF-1.4\n%âãÏÓ\n");
+  obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+  off[4] = len;
+  push(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+  push(jpeg); push("\nendstream\nendobj\n");
+  const content = `q ${PW} 0 0 ${PH} 0 0 cm /Im0 Do Q`;
+  obj(5, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  obj(6, `<< /Title (Certificat de reussite SQL) /Author (${SIGNATAIRE}) /Creator (Enquete SQL - La Larme d'Azur) >>`);
+  const xref = len;
+  push(`xref\n0 7\n0000000000 65535 f \n` + off.slice(1).map(o => String(o).padStart(10,"0") + " 00000 n \n").join("") +
+       `trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, {type:"application/pdf"});
+}
+
+async function makeCertificate(prenom, nom){
+  const c = await drawCertificate(prenom, nom);
+  const blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.92));
+  const jpeg = new Uint8Array(await blob.arrayBuffer());
+  return {pdf: pdfFromJpeg(jpeg, c.width, c.height), preview: c.toDataURL("image/jpeg", .8)};
+}
+
+/* ===================== Événements ===================== */
+document.addEventListener("submit", async e => {
+  if(e.target.id === "certForm"){
+    e.preventDefault();
+    const prenom = $("certPrenom").value.trim(), nom = $("certNom").value.trim();
+    if(!prenom || !nom){ $("certErr").textContent = "Le prénom et le nom sont obligatoires."; return; }
+    // contrôle : toutes les réponses enregistrées doivent être justes
+    if(!STEPS.every((_,i)=>S.solved[i+1] !== undefined && check(i+1, S.solved[i+1]))){
+      $("certErr").textContent = "Progression invalide : impossible de générer le certificat."; return;
+    }
+    S.eleve = {prenom, nom}; save();
+    $("certErr").textContent = ""; $("certBtn").disabled = true;
+    try{
+      const {pdf, preview} = await makeCertificate(prenom, nom);
+      const url = URL.createObjectURL(pdf);
+      const file = `certificat-SQL-${norm(prenom)}-${norm(nom)}.pdf`;
+      const a = document.createElement("a"); a.href = url; a.download = file; document.body.appendChild(a); a.click(); a.remove();
+      $("certPreview").innerHTML = `<img src="${preview}" alt="Aperçu du certificat">
+        <p style="margin-top:.8rem;text-align:center"><a class="btn" href="${url}" download="${esc(file)}">⬇️ Télécharger à nouveau le PDF</a></p>`;
+      toast("🎓 Certificat généré !", "good");
+    }catch(err){
+      $("certErr").textContent = "Erreur lors de la génération du PDF : " + err.message;
+    }finally{ $("certBtn").disabled = false; }
+    return;
+  }
+  const f = e.target.closest("form.answer"); if(!f) return;
+  e.preventDefault();
+  const n = +f.dataset.n, inp = $("in"+n), val = inp.value;
+  if(!norm(val)){ inp.focus(); return; }
+  if(check(n, val)){
+    S.solved[n] = val.trim();
+    S.earned[n] = stepValue(n);
+    if(n === STEPS.length) S.t1 = Date.now();
+    save(); render(true); renderScore(true);
+    toast(n === STEPS.length ? `🎉 Affaire résolue ! +${S.earned[n]} pts` : `✅ Bonne réponse ! +${S.earned[n]} pts`, "good");
+  } else {
+    S.tries[n] = (S.tries[n]||0) + 1; save();
+    const fb = $("fb"+n); fb.className = "feedback ko"; fb.textContent = `✗ ${KO[(S.tries[n]-1) % KO.length]} (−${ERR} pts)`;
+    f.classList.remove("shake"); void f.offsetWidth; f.classList.add("shake");
+    $("tr"+n).textContent = `${S.tries[n]} erreur${S.tries[n]>1?"s":""} (−${ERR*S.tries[n]} pts)`;
+    $("pts"+n).textContent = `${stepValue(n)} / ${base(n)} pts`;
+    inp.select();
+  }
+});
+
+document.addEventListener("click", e => {
+  const h = e.target.closest("[data-hint]");
+  if(h){
+    const n = +h.dataset.hint, lvl = +h.dataset.level, cost = hintCost(n, lvl);
+    if(lvl === 2 && !confirm(`Le gros indice coûte ${cost} points sur cette étape. Le dévoiler ?`)) return;
+    S.hints[n] = [...used(n), lvl]; save(); render(false);
+    toast(`${HINTS[lvl].ico} Indice dévoilé : −${cost} pts`, "bad");
+    return;
+  }
+  const t = e.target.closest("[data-toggle]");
+  if(t){ $("step"+t.dataset.toggle).classList.toggle("collapsed"); return; }
+  const c = e.target.closest("[data-copy]");
+  if(c){
+    const txt = c.dataset.copy;
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(()=>toast("Copié : "+txt), ()=>toast(txt));
+    return;
+  }
+  if(e.target.closest("#btnReplay")) reset();
+});
+
+function reset(){
+  if(!confirm("Effacer votre progression (et votre score) et recommencer l'enquête ?")) return;
+  S = fresh(); save(); $("final").innerHTML = ""; render(false); window.scrollTo({top:0, behavior:"smooth"});
+}
+$("btnStart").onclick = () => { S.started = true; S.t0 = S.t0 || Date.now(); save(); render(true); };
+$("btnReset").onclick = reset;
+const openDrawer = v => $("drawerWrap").classList.toggle("open", v);
+$("btnSchema").onclick = () => openDrawer(true);
+$("btnClose").onclick = () => openDrawer(false);
+$("drawerBg").onclick = () => openDrawer(false);
+document.addEventListener("keydown", e => { if(e.key === "Escape") openDrawer(false); });
+
+renderSchema();
+renderBareme();
+render(false);
+</script>
+</body>
+</html>
