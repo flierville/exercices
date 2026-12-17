@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commit 0xDEAD — Enquête SQL</title>
+<style>
+:root{
+  --bg:#0e1014; --bg2:#151922; --panel:#1b202b; --line:#2a3140; --txt:#e8e6e1; --mute:#9aa3b2;
+  --amber:#e7a83e; --amber2:#f3c76f; --acc-rgb:231,168,62; --acc2-rgb:243,199,111; --k1:var(--k1); --k2:var(--k2); --k3:var(--k3); --k4:var(--k4); --k5:var(--k5); --k6:var(--k6); --k7:var(--k7); --k8:var(--k8); --l1:var(--l1); --l2:var(--l2); --l3:var(--l3); --l4:var(--l4); --l5:var(--l5); --l6:var(--l6); --p1:#f3c76f; --p2:#e7a83e; --red:#d64545; --green:#3fb37f; --blue:#5aa2ff; --paper:#f3ead6; --ink:#2b2418;
+  --mono:ui-monospace,"Cascadia Code","SFMono-Regular",Consolas,"Courier New",monospace;
+  --type:"Courier New",Courier,var(--mono);
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:var(--sans); color:var(--txt); line-height:1.6; min-height:100vh;
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(var(--acc-rgb),.10), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(90,120,200,.10), transparent 60%),
+    var(--bg);
+}
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; opacity:.05; z-index:0;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+a{color:var(--amber2)}
+code,kbd{font-family:var(--mono); font-size:.92em; background:rgba(255,255,255,.07); padding:.08em .38em; border-radius:6px}
+
+/* ---------- header ---------- */
+header{position:sticky; top:0; z-index:20; backdrop-filter:blur(10px); background:rgba(14,16,20,.82); border-bottom:1px solid var(--line)}
+.bar{max-width:1080px; margin:auto; padding:.8rem 1.2rem; display:flex; align-items:center; gap:.8rem; flex-wrap:wrap}
+.logo{display:flex; align-items:center; gap:.7rem; margin-right:auto}
+.logo .gem{width:34px; height:34px; flex:none}
+.logo b{font-family:var(--type); letter-spacing:.04em; font-size:1.02rem}
+.logo small{display:block; color:var(--mute); font-size:.72rem; letter-spacing:.14em; text-transform:uppercase}
+.score{
+  display:inline-flex; align-items:center; gap:.45rem; font-family:var(--type); font-weight:700;
+  background:linear-gradient(180deg,var(--k1),var(--k2)); border:1px solid var(--k3); color:var(--amber2);
+  padding:.42rem .9rem; border-radius:999px; white-space:nowrap
+}
+.score b{font-size:1.08rem}
+.score small{color:var(--k4); font-weight:400}
+.score.bump{animation:bump .6s}
+@keyframes bump{30%{transform:scale(1.18); box-shadow:0 0 22px rgba(var(--acc2-rgb),.55)}}
+.btn{
+  font:inherit; font-size:.9rem; cursor:pointer; border:1px solid var(--line); color:var(--txt);
+  background:var(--panel); padding:.5rem .85rem; border-radius:10px; transition:.15s; display:inline-flex; gap:.45rem; align-items:center
+}
+.btn:hover{border-color:var(--amber); color:var(--amber2)}
+.btn.primary{background:linear-gradient(180deg,var(--amber2),var(--amber)); color:var(--k7); border:0; font-weight:700}
+.btn.primary:hover{filter:brightness(1.07); color:var(--k7)}
+.btn.ghost{background:transparent}
+.btn:disabled{opacity:.5; cursor:wait}
+a.btn{text-decoration:none}
+.dl{margin:1.4rem 0; display:flex; flex-direction:column; align-items:center; gap:.4rem}
+.dl .btn{font-size:1rem; padding:.7rem 1.2rem}
+.dl .btn code{background:none; color:inherit; padding:0}
+.dl small{opacity:.7}
+.progress{max-width:1080px; margin:auto; padding:0 1.2rem .7rem; display:flex; gap:4px}
+.progress span{flex:1; height:6px; border-radius:6px; background:var(--line); transition:background .4s}
+.progress span.done{background:var(--green)}
+.progress span.cur{background:var(--amber); box-shadow:0 0 10px rgba(var(--acc-rgb),.6)}
+
+/* ---------- layout ---------- */
+main{position:relative; z-index:1; max-width:1080px; margin:auto; padding:2rem 1.2rem 5rem}
+.hero{display:grid; grid-template-columns:1.25fr 1fr; gap:2rem; align-items:center; margin-bottom:2.2rem}
+.hero h1{font-family:var(--type); font-size:clamp(2rem,5vw,3.3rem); line-height:1.05; margin:.2rem 0 1rem; letter-spacing:-.01em}
+.hero h1 em{font-style:normal; color:var(--amber2)}
+.kicker{font-size:.75rem; letter-spacing:.22em; text-transform:uppercase; color:var(--amber)}
+.hero p{color:#c9ccd3; margin:.4rem 0}
+.hero-art{display:flex; justify-content:center}
+.hero-art svg{width:min(320px,80%); filter:drop-shadow(0 20px 40px rgba(60,120,255,.25))}
+
+.paper{
+  background:var(--paper); color:var(--ink); border-radius:6px; padding:1.6rem 1.7rem; position:relative;
+  box-shadow:0 1px 0 rgba(0,0,0,.2), 0 20px 50px rgba(0,0,0,.45); font-family:var(--type); font-size:.98rem;
+  background-image:repeating-linear-gradient(180deg, transparent 0 27px, rgba(43,36,24,.06) 27px 28px);
+}
+.paper::after{content:""; position:absolute; top:-14px; left:32px; width:16px; height:44px; border:3px solid #9aa0a8; border-radius:10px; border-bottom-color:transparent}
+.paper h3{margin:.1rem 0 .6rem; font-size:1.05rem; letter-spacing:.08em; text-transform:uppercase}
+.paper p{margin:.55rem 0}
+.paper .sign{text-align:right; font-style:italic; margin-top:1rem}
+
+.howto{display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; margin:1.6rem 0}
+.tile{background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:1rem 1.1rem}
+.tile b{display:block; color:var(--amber2); margin-bottom:.2rem}
+.tile p{margin:0; color:var(--mute); font-size:.92rem}
+.bareme{background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:1rem 1.2rem; margin-bottom:1.6rem}
+.bareme h3{margin:0 0 .6rem; font-size:1rem; color:var(--amber2)}
+.bareme-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:.5rem}
+.brow{display:flex; justify-content:space-between; gap:.6rem; padding:.35rem .6rem; border-radius:8px; background:#151a24; font-size:.9rem}
+.brow span:last-child{font-family:var(--mono); font-weight:700}
+.plus{color:#7be0ae} .minus{color:#ff9d8a}
+.center{text-align:center}
+
+/* ---------- étapes ---------- */
+.steps{display:flex; flex-direction:column; gap:1.2rem; margin-top:1rem}
+.step{
+  background:linear-gradient(180deg,var(--panel),var(--bg2)); border:1px solid var(--line); border-radius:var(--r);
+  overflow:hidden; animation:rise .5s ease both; scroll-margin-top:120px;
+}
+@keyframes rise{from{opacity:0; transform:translateY(14px)} to{opacity:1; transform:none}}
+.step-head{display:flex; align-items:center; gap:.9rem; padding:1rem 1.3rem}
+.step.solved .step-head{cursor:pointer}
+.num{flex:none; width:40px; height:40px; border-radius:50%; display:grid; place-items:center; font-family:var(--type); font-weight:700; border:2px solid var(--amber); color:var(--amber2)}
+.step.solved .num{border-color:var(--green); color:var(--green)}
+.step-head h2{margin:0; font-size:1.08rem; flex:1}
+.step-head .lvl{font-size:.72rem; color:var(--mute); letter-spacing:.12em; text-transform:uppercase}
+.pts{font-family:var(--mono); font-size:.85rem; font-weight:700; padding:.2rem .6rem; border-radius:999px; background:var(--k5); color:var(--amber2); border:1px solid var(--k6); white-space:nowrap}
+.step.solved .pts{background:#10251c; color:#7be0ae; border-color:#1f5a3f}
+.chev{transition:transform .2s; color:var(--mute)}
+.step.collapsed .chev{transform:rotate(-90deg)}
+.step-body{padding:0 1.3rem 1.3rem}
+.step.collapsed .step-body{display:none}
+.story{color:#d6d8de}
+.story p{margin:.6rem 0}
+.story .note{border-left:3px solid var(--amber); padding:.3rem .9rem; background:rgba(var(--acc-rgb),.07); border-radius:0 8px 8px 0; color:var(--k8)}
+.question{margin-top:1rem; background:rgba(0,0,0,.25); border:1px dashed #3a4356; border-radius:12px; padding:1rem 1.1rem}
+.question .q{font-weight:700; font-size:1.05rem}
+.question .q::before{content:"❓ "}
+form.answer{display:flex; gap:.6rem; margin-top:.9rem; flex-wrap:wrap}
+form.answer input, .cert-form input{
+  flex:1 1 240px; font:inherit; font-family:var(--mono); font-size:1rem; padding:.7rem .9rem; border-radius:10px;
+  border:1px solid #39435a; background:#0f131b; color:var(--txt); outline:none; transition:.15s; min-width:0
+}
+form.answer input:focus, .cert-form input:focus{border-color:var(--amber); box-shadow:0 0 0 3px rgba(var(--acc-rgb),.18)}
+.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.feedback{min-height:1.4em; margin-top:.6rem; font-size:.95rem}
+.feedback.ko{color:#ff8a8a}
+
+/* indices */
+.hintbar{display:flex; gap:.5rem; flex-wrap:wrap; margin-top:.4rem; align-items:center}
+.hintbar .lab{color:var(--mute); font-size:.85rem; margin-right:.2rem}
+.hbtn{font:inherit; font-size:.85rem; cursor:pointer; border-radius:999px; padding:.35rem .8rem; border:1px solid; background:transparent; display:inline-flex; gap:.4rem; align-items:center; transition:.15s}
+.hbtn small{font-family:var(--mono); font-weight:700; opacity:.9}
+.hbtn.h0{color:#9cc8ff; border-color:#2f4c75} .hbtn.h0:hover{background:#15243a}
+.hbtn.h1{color:var(--amber2); border-color:var(--k3)} .hbtn.h1:hover{background:var(--k5)}
+.hbtn.h2{color:#ff9d8a; border-color:#7a3030} .hbtn.h2:hover{background:#2e1515}
+.hint{margin-top:.6rem; border-radius:10px; padding:.7rem .9rem; font-size:.93rem; color:#cfd6e3; background:#141a24; border:1px solid #2c3546; border-left-width:4px}
+.hint.h0{border-left-color:var(--blue)} .hint.h1{border-left-color:var(--amber)} .hint.h2{border-left-color:var(--red)}
+.hint b.t{display:inline-block; margin-right:.3rem}
+.hint.h0 b.t{color:#9cc8ff} .hint.h1 b.t{color:var(--amber2)} .hint.h2 b.t{color:#ff9d8a}
+.hint pre{margin:.5rem 0 0; white-space:pre-wrap; font-family:var(--mono); font-size:.86rem; color:#a9e1ff}
+.tools{display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.4rem}
+.tool{font-family:var(--mono); font-size:.82rem; padding:.15rem .6rem; border-radius:7px; background:#1c2a40; color:#cfe3ff; border:1px solid #2f4c75}
+.tries{color:var(--mute); font-size:.85rem; margin-left:auto}
+
+.solved-line{display:flex; align-items:center; gap:1rem; flex-wrap:wrap; margin-top:1rem}
+.stamp{font-family:var(--type); font-weight:700; letter-spacing:.15em; color:var(--green); border:3px solid var(--green); padding:.15rem .7rem; border-radius:6px; transform:rotate(-6deg); display:inline-block; text-transform:uppercase; animation:stamp .45s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes stamp{from{transform:rotate(-6deg) scale(2.2); opacity:0} to{transform:rotate(-6deg) scale(1); opacity:1}}
+.given{font-family:var(--mono); background:#10251c; color:#9ff0c6; padding:.25rem .6rem; border-radius:8px}
+
+/* ---------- fin ---------- */
+.final{margin-top:1.6rem; text-align:center}
+.final .big-stamp{display:inline-block; font-family:var(--type); font-size:clamp(1.8rem,6vw,3.2rem); font-weight:800; color:var(--red); border:6px double var(--red); padding:.3rem 1.4rem; transform:rotate(-8deg); letter-spacing:.12em; margin:1.2rem 0 1.4rem; animation:stamp .6s cubic-bezier(.2,1.6,.4,1) both}
+.rank{font-family:var(--type); font-size:1.5rem; color:var(--amber2); margin:.2rem 0 .2rem}
+.rank-sub{color:var(--mute); margin:0 0 1rem}
+.stats{display:flex; justify-content:center; gap:1rem; flex-wrap:wrap; margin:1.2rem 0}
+.stat{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:.8rem 1.2rem; min-width:130px}
+.stat b{display:block; font-size:1.6rem; color:var(--amber2); font-family:var(--type)}
+.stat span{color:var(--mute); font-size:.82rem}
+.badges{display:flex; justify-content:center; flex-wrap:wrap; gap:.8rem; margin:1.2rem 0}
+.badge{width:170px; padding:.9rem .7rem; border-radius:14px; border:1px solid var(--line); background:var(--panel); opacity:.38; filter:grayscale(1)}
+.badge.on{opacity:1; filter:none; border-color:var(--k3); background:linear-gradient(180deg,var(--k5),#1b202b)}
+.badge .ico{font-size:2rem}
+.badge b{display:block; font-size:.95rem}
+.badge span{font-size:.78rem; color:var(--mute)}
+.final .paper{text-align:left; max-width:720px; margin:1.4rem auto}
+.cert{max-width:760px; margin:2rem auto 0; background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:1.4rem; text-align:left}
+.cert h3{margin:0 0 .3rem; font-size:1.15rem}
+.cert p{margin:.2rem 0 1rem; color:var(--mute)}
+.cert-form{display:flex; gap:.6rem; flex-wrap:wrap}
+.cert-form input{flex:1 1 180px}
+.cert-preview{margin-top:1.2rem}
+.cert-preview img{width:100%; border-radius:6px; box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.cert-err{color:#ff8a8a; margin-top:.6rem; min-height:1.2em}
+
+/* ---------- tiroir schéma ---------- */
+.drawer-bg{position:fixed; inset:0; background:rgba(0,0,0,.55); opacity:0; pointer-events:none; transition:.25s; z-index:40}
+.drawer{position:fixed; top:0; right:0; height:100%; width:min(520px,100%); background:var(--bg2); border-left:1px solid var(--line); transform:translateX(100%); transition:transform .3s ease; z-index:41; display:flex; flex-direction:column}
+.open .drawer-bg{opacity:1; pointer-events:auto}
+.open .drawer{transform:none}
+.drawer-top{display:flex; align-items:center; justify-content:space-between; padding:1rem 1.2rem; border-bottom:1px solid var(--line)}
+.drawer-top h2{margin:0; font-size:1.1rem}
+.drawer-content{overflow:auto; padding:1rem 1.2rem 2rem}
+.tbl{border:1px solid var(--line); border-radius:12px; margin-bottom:.9rem; overflow:hidden; background:var(--panel)}
+.tbl h4{margin:0; padding:.55rem .85rem; font-family:var(--mono); font-size:.95rem; background:#222a39; display:flex; justify-content:space-between; align-items:center; gap:.5rem}
+.tbl h4 button{font:inherit; font-size:.72rem; font-family:var(--sans); cursor:pointer; background:transparent; border:1px solid #3a465c; color:var(--mute); border-radius:6px; padding:.1rem .45rem}
+.tbl h4 button:hover{color:var(--amber2); border-color:var(--amber)}
+.tbl ul{list-style:none; margin:0; padding:.4rem .85rem .6rem}
+.tbl li{display:flex; gap:.6rem; font-size:.86rem; padding:.16rem 0; border-bottom:1px dotted #2b3343}
+.tbl li:last-child{border-bottom:0}
+.tbl li code{background:none; padding:0; color:#cfe3ff; min-width:9.5em}
+.tbl li .t{color:var(--mute); font-family:var(--mono); font-size:.78rem; min-width:4.5em}
+.tbl li .c{color:#aab3c2; font-size:.8rem}
+.pk{color:var(--amber2) !important}
+.fk{color:#8fd0ff !important}
+.legend{font-size:.82rem; color:var(--mute); margin-bottom:1rem}
+.toast{position:fixed; left:50%; bottom:24px; transform:translateX(-50%) translateY(30px); opacity:0; z-index:60; background:#222a39; border:1px solid var(--line); padding:.6rem 1rem; border-radius:10px; transition:.25s; font-size:.95rem}
+.toast.show{opacity:1; transform:translateX(-50%)}
+.toast.good{border-color:#1f5a3f; color:#9ff0c6}
+.toast.bad{border-color:#7a3030; color:#ffb4a6}
+
+footer{color:var(--mute); text-align:center; font-size:.8rem; padding:2rem 1rem; position:relative; z-index:1}
+
+/* ---------- thème clair ---------- */
+:root{color-scheme:dark}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#f6f3ec; --bg2:#fbf9f4; --panel:#ffffff; --line:#ddd5c6; --txt:#1f2430; --mute:#5f6878;
+  --amber:#c4861f; --amber2:#94590a; --red:#c0392b; --green:#1f8a5a; --blue:#2f6fd6;
+}
+[data-theme="light"] body{
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(var(--acc-rgb),.16), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(90,120,200,.10), transparent 60%),
+    var(--bg);
+}
+[data-theme="light"] body::before{opacity:.03}
+[data-theme="light"] code,[data-theme="light"] kbd{background:rgba(0,0,0,.06)}
+[data-theme="light"] header{background:rgba(246,243,236,.85)}
+[data-theme="light"] .score{background:linear-gradient(180deg,var(--l1),var(--l2)); border-color:var(--l3)}
+[data-theme="light"] .score small{color:var(--l4)}
+[data-theme="light"] .btn.primary{background:linear-gradient(180deg,var(--p1),var(--p2))}
+[data-theme="light"] .hero p{color:#3a4150}
+[data-theme="light"] .hero-art svg{filter:drop-shadow(0 20px 40px rgba(60,120,255,.18))}
+[data-theme="light"] .paper{box-shadow:0 1px 0 rgba(0,0,0,.08), 0 14px 36px rgba(60,45,20,.18); border:1px solid #e4d8bd}
+[data-theme="light"] .brow{background:#f4f0e7}
+[data-theme="light"] .plus{color:#1f8a5a} [data-theme="light"] .minus{color:#c0392b}
+[data-theme="light"] .pts{background:var(--l5); border-color:var(--l3)}
+[data-theme="light"] .step.solved .pts{background:#e3f5ec; color:#1a6b46; border-color:#9fd6bb}
+[data-theme="light"] .story{color:#2d3340}
+[data-theme="light"] .story .note{background:rgba(var(--acc-rgb),.12); color:var(--l6)}
+[data-theme="light"] .question{background:rgba(0,0,0,.025); border-color:#c9c0ae}
+[data-theme="light"] form.answer input,[data-theme="light"] .cert-form input{background:#fff; border-color:#c9c0ae}
+[data-theme="light"] .feedback.ko,[data-theme="light"] .cert-err{color:#c0392b}
+[data-theme="light"] .hbtn.h0{color:#2f6fd6; border-color:#a9c4ee} [data-theme="light"] .hbtn.h0:hover{background:#eaf2ff}
+[data-theme="light"] .hbtn.h1{border-color:var(--l3)} [data-theme="light"] .hbtn.h1:hover{background:var(--l5)}
+[data-theme="light"] .hbtn.h2{color:#c0392b; border-color:#eab0a6} [data-theme="light"] .hbtn.h2:hover{background:#fdecea}
+[data-theme="light"] .hint{color:#2d3340; background:#faf8f3; border-color:#ddd5c6}
+[data-theme="light"] .hint.h0{border-left-color:var(--blue)} [data-theme="light"] .hint.h1{border-left-color:var(--amber)} [data-theme="light"] .hint.h2{border-left-color:var(--red)}
+[data-theme="light"] .hint.h0 b.t{color:#2f6fd6} [data-theme="light"] .hint.h2 b.t{color:#c0392b}
+[data-theme="light"] .hint pre{color:#1d4f91}
+[data-theme="light"] .tool{background:#eaf2ff; color:#1d4f91; border-color:#a9c4ee}
+[data-theme="light"] .given{background:#e3f5ec; color:#1a6b46}
+[data-theme="light"] .badge.on{background:linear-gradient(180deg,var(--l1),#fff); border-color:var(--l3)}
+[data-theme="light"] .cert-preview img{box-shadow:0 14px 36px rgba(60,45,20,.22)}
+[data-theme="light"] .drawer-bg{background:rgba(30,25,15,.35)}
+[data-theme="light"] .tbl h4{background:#f1ece2}
+[data-theme="light"] .tbl h4 button{border-color:#c9c0ae}
+[data-theme="light"] .tbl li{border-bottom-color:#e4ddd0}
+[data-theme="light"] .tbl li code{color:#1d4f91}
+[data-theme="light"] .tbl li .c{color:#6b7383}
+[data-theme="light"] .fk{color:#2f6fd6 !important}
+[data-theme="light"] .toast{background:#fff; box-shadow:0 8px 24px rgba(0,0,0,.12)}
+[data-theme="light"] .toast.good{border-color:#9fd6bb; color:#1a6b46}
+[data-theme="light"] .toast.bad{border-color:#eab0a6; color:#b03a2e}
+
+@media (max-width:820px){
+  .hero{grid-template-columns:1fr}
+  .hero-art{display:none}
+  .howto{grid-template-columns:1fr}
+  .bar .btn .lbl{display:none}
+  .paper{padding:1.3rem 1.1rem}
+  .step-head{flex-wrap:wrap}
+  .tries{margin-left:0; width:100%}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none !important; transition:none !important}}
+/* ---------- thème du jeu ---------- */
+:root{--bg:#0d1117; --bg2:#11161f; --panel:#161b22; --line:#2b3240; --txt:#e6edf3; --mute:#8b949e; --amber:#ff4f8b; --amber2:#ff9cc2; --green:#3fb950; --blue:#58a6ff; --red:#ff6b6b; --acc-rgb:255,79,139; --acc2-rgb:255,156,194; --k1:#2a1020; --k2:#1e0b17; --k3:#7a2a4d; --k4:#d68aa9; --k5:#2a1020; --k6:#6b2443; --k7:#1a0610; --k8:#ffd6e6; --type:Consolas,'Cascadia Code','SFMono-Regular',monospace}
+:root[data-theme="light"]{--bg:#f6f8fa; --bg2:#ffffff; --panel:#ffffff; --line:#d0d7de; --txt:#1f2328; --mute:#59636e; --amber:#d6336c; --amber2:#a61e4d; --green:#1a7f37; --blue:#0969da; --red:#cf222e; --l1:#ffe9f1; --l2:#ffd3e3; --l3:#f2a3c0; --l4:#8a2a50; --l5:#ffe8f0; --l6:#6b1f3d; --p1:#ff8fb8; --p2:#ff4f8b}
+
+body{background:
+  radial-gradient(1000px 500px at 85% -10%, rgba(255,79,139,.12), transparent 60%),
+  radial-gradient(900px 500px at -10% 110%, rgba(88,166,255,.10), transparent 60%), var(--bg)}
+[data-theme="light"] body{background:
+  radial-gradient(1000px 500px at 85% -10%, rgba(214,51,108,.08), transparent 60%),
+  radial-gradient(900px 500px at -10% 110%, rgba(9,105,218,.06), transparent 60%), var(--bg)}
+body::before{opacity:.025}
+.paper{background:#161b22; color:#e6edf3; font-family:var(--sans); border:1px solid #2b3240; border-top:4px solid #ff4f8b;
+  border-radius:12px; background-image:none; box-shadow:0 20px 50px rgba(0,0,0,.45)}
+.paper::after{display:none}
+.paper h3{font-family:var(--type); text-transform:none; letter-spacing:0; font-size:1rem; display:flex; gap:.6rem; align-items:center; flex-wrap:wrap}
+.paper code{background:rgba(255,255,255,.08)}
+.paper .sign{color:#8b949e}
+.sev{font-family:var(--sans); font-size:.7rem; font-weight:800; letter-spacing:.1em; color:#fff; background:#cf222e; padding:.15rem .5rem; border-radius:999px}
+.sev.ok{background:#1a7f37}
+[data-theme="light"] .paper{background:#fff; color:#1f2328; border-color:#d0d7de; border-top-color:#d6336c; box-shadow:0 10px 30px rgba(31,35,40,.10)}
+[data-theme="light"] .paper code{background:rgba(0,0,0,.06)}
+[data-theme="light"] .paper .sign{color:#59636e}
+.final .big-stamp{color:#ff4f8b; border-color:#ff4f8b}
+[data-theme="light"] .final .big-stamp{color:#d6336c; border-color:#d6336c}
+
+</style>
+<script>
+/* thème appliqué avant l'affichage pour éviter un flash */
+(function(){
+  let t = null; try{ t = localStorage.getItem("commit-0xdead-theme"); }catch(e){}
+  if(t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  document.documentElement.dataset.theme = t;
+})();
+</script>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <div class="logo">
+      <svg class="gem" viewBox="0 0 64 64" aria-hidden="true">
+  <path d="M18 10 V54 M18 22 C18 34 46 30 46 42" stroke="#8b949e" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <circle cx="18" cy="12" r="6" fill="#0d1117" stroke="#8b949e" stroke-width="3.5"/>
+  <circle cx="18" cy="52" r="6" fill="#0d1117" stroke="#8b949e" stroke-width="3.5"/>
+  <circle cx="46" cy="46" r="8" fill="#ff4f8b"/><path d="M42 42 l8 8 M50 42 l-8 8" stroke="#0d1117" stroke-width="3" stroke-linecap="round"/></svg>
+      <div><small>NeuroKraft · incident #2026-1207</small><b>Commit 0xDEAD</b></div>
+    </div>
+    <div class="score" id="score" title="Votre score">🏆 <b id="scoreVal">0</b> <small id="scoreMax">pts</small></div>
+    <button class="btn" id="btnSchema" title="Schéma de la base"><span>🗂️</span><span class="lbl">Schéma de la base</span></button>
+    <button class="btn ghost" id="btnTheme" aria-pressed="false"><span id="themeIco">☀️</span><span class="lbl" id="themeLbl">Thème clair</span></button>
+    <button class="btn ghost" id="btnReset" title="Recommencer"><span>↺</span><span class="lbl">Recommencer</span></button>
+  </div>
+  <div class="progress" id="progress"></div>
+</header>
+
+<main>
+  <section class="hero"><div>
+  <div class="kicker">Réponse à incident · 12 étapes</div>
+  <h1>Commit <em>0xDEAD</em></h1>
+  <p>NeuroKraft, startup d'IA lyonnaise, devait signer sa levée de fonds dans 48 h. Ce matin, le code source de son modèle phare est apparu en vente sur un forum.</p>
+  <p>Votre mission : remonter la piste dans les journaux internes… avec du <strong>SQL</strong>.</p>
+</div>
+<div class="hero-art" aria-hidden="true">
+  <svg viewBox="0 0 220 200">
+    <g stroke="#3b4252" stroke-width="4" fill="none" stroke-linecap="round">
+      <path d="M40 20 V180"/><path d="M40 60 C40 80 110 75 110 100 V150"/><path d="M110 150 C110 165 40 160 40 175"/>
+    </g>
+    <g font-family="Consolas,monospace" font-size="11" fill="#8b949e">
+      <circle cx="40" cy="30" r="8" fill="#161b22" stroke="#58a6ff" stroke-width="3"/><text x="56" y="34">e41b0c7  feat: tokenizer</text>
+      <circle cx="40" cy="60" r="8" fill="#161b22" stroke="#58a6ff" stroke-width="3"/><text x="56" y="64">9f03aa1  fix: batcher</text>
+      <circle cx="110" cy="100" r="9" fill="#ff4f8b"/><text x="126" y="98" fill="#ff4f8b" font-weight="700">dead2f4</text><text x="126" y="112" fill="#ff9cc2">ven. 18:12</text>
+      <circle cx="110" cy="150" r="8" fill="#161b22" stroke="#58a6ff" stroke-width="3"/><text x="126" y="154">a91c03e</text>
+      <circle cx="40" cy="120" r="8" fill="#161b22" stroke="#3b4252" stroke-width="3"/>
+    </g>
+    <g transform="translate(140 166)"><rect width="60" height="26" rx="6" fill="#2a1020" stroke="#ff4f8b" stroke-width="2"/>
+      <text x="30" y="17" text-anchor="middle" font-family="Consolas,monospace" font-size="11" fill="#ff9cc2" font-weight="700">LEAKED</text></g>
+  </svg>
+</div></section>
+
+  <div id="intro">
+    <div class="paper">
+  <h3><span class="sev">CRITIQUE</span> Incident #2026-1207 · Fuite du dépôt <code>kraft-core</code></h3>
+  <p><b>De :</b> Marc Aubert, CEO · <b>À :</b> vous · <b>Lundi 7 décembre 2026, 10:48</b></p>
+  <p>Bonjour,</p>
+  <p>Ce matin, notre équipe a découvert que le code source de <b>Kraft-7</b>, notre modèle, est en vente sur le forum <i>Obsidian</i> pour 40 000 $. Nous devions signer notre série A mercredi. Les investisseurs ont tout suspendu.</p>
+  <p>Je vous joins une copie de nos journaux internes : commits, accès git, VPN, parc informatique, Slack, portefeuilles crypto des primes et registre des actions (<code>neurokraft.db</code>).</p>
+  <p>Je veux savoir qui a fait ça. Et s'il y a quelqu'un derrière.</p>
+  <p class="sign">Marc Aubert — CEO, NeuroKraft</p>
+</div>
+
+    <p class="center dl">
+      <a class="btn primary" href="neurokraft.db" download="neurokraft.db">⬇️ Télécharger la base <code>neurokraft.db</code></a>
+      <small>Fichier SQLite · ~628 Ko</small>
+    </p>
+
+    <div class="howto">
+      <div class="tile"><b>1 · Ouvrez la base</b><p>Avec <em>DB Browser for SQLite</em>, <em>sqliteonline.com</em>, l'extension SQLite de VS Code ou Python. Onglet « Exécuter le SQL ».</p></div>
+      <div class="tile"><b>2 · Interrogez-la</b><p>Chaque étape pose une question. Écrivez une requête SQL, lisez attentivement les résultats… il y a des pièges !</p></div>
+      <div class="tile"><b>3 · Validez</b><p>Saisissez la réponse ici (nombre, mot, login…). Majuscules, accents et tirets ne comptent pas.</p></div>
+    </div>
+
+    <div class="bareme" id="bareme"></div>
+    <p class="center"><button class="btn primary" id="btnStart">$ git log --incident</button></p>
+  </div>
+
+  <section class="steps" id="steps" aria-live="polite"></section>
+  <section id="final"></section>
+</main>
+
+<footer>Tous les personnages, lieux et faits sont fictifs. · Progression enregistrée dans ce navigateur.</footer>
+
+<div id="drawerWrap">
+  <div class="drawer-bg" id="drawerBg"></div>
+  <aside class="drawer" aria-label="Schéma de la base de données">
+    <div class="drawer-top"><h2>🗂️ Schéma de <code>neurokraft.db</code></h2><button class="btn ghost" id="btnClose">✕</button></div>
+    <div class="drawer-content" id="schema"></div>
+  </aside>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===================== Empreintes des réponses (générées par generer.py) ===================== */
+const H = {"q1": ["953b60bf795ab9a19055becc2a317d8e47b9e1fd25e84d3b0d9132f5d91f0a3a", "d2f2ec7008095c6befb8ac6b3ca70054fffb47c75c934a354d085a8be3bf1063"], "q2": ["c323af32f539764031a21852122165438361a02ff57854be8295cee57e3a27e7"], "q3": ["904a3c742615d1942b6e5c99bcfbcf22c0f8db36fb1555ef050d721770a96c94"], "q4": ["112324e3a38612076c06e4c369361a9b26ea4662493b398a755dec36511e7094", "3893046e90d9bee4b2614bd96ae1f6f96c1cc69d58064933df94c223fe4dd1c2"], "q5": ["dbbe669c42a060e9cf3700d6d9076921085e6b2de45b74e8a6c16ae8fbc6a746"], "q6": ["ee6f7da866f352307215147202dd10686abc21787dd8181209361e5b074d48d6"], "q7": ["285d4f4401be5df7667932629ba0c795704dfa124a1c021ad40bcb9ed6ec7d1d", "b52fa6622397b713dcddd4604df31140c719f365f70a5d30766ff7befd2d4c18", "bfc6c0b20ea2f5ffe04c67172c0ec9449969217cdd79c12399ec33d3c78b604b"], "q8": ["f5b99996a22d9fa682d173043bef0d90da7135a8457063add7782c1f4e1dadd1"], "q9": ["4819e7de331371172b248990bffd5424576cd77d897e802d922ed85c11686e12", "b2f724df8b1765d84f70f15a2e7d19fc3305635099417d9c315448c1ae18c864"], "q10": ["2cce83bb0eedfe15231a2fc13f1bd6864f967ed701dd605194187e14f90f1516"], "q11": ["235226157cbd8966b80efe9093ea29c4ec840ad287d577b610144f52cc1b4ee0", "346eb5169d3529aa01dbd9ed237142976d56c168f439cb2617b371a34715802a", "391c2044e879f47f80b1f39b183c612fb96c1265883380c2f094ffcb0ee2e40a"], "q12": ["2e342b83031bcf5332ac478287ec8e9561bc83a2015302def5ccc9b7d2b4e379", "6c972334cd51bcb623d14a30dcc9bd4398d177268096ab123ebf21a3a26817f4"]};
+const SEL = "0xdead";
+
+/* ===================== Barème ===================== */
+const BASE = {"échauffement":50, "facile":100, "intermédiaire":150, "avancé":200, "difficile":250, "expert":300};
+const HINTS = [   // petit → gros : coût en pourcentage des points de l'étape
+  {key:"h0", ico:"🧰", name:"Outils",       pct:.10, desc:"les mots-clés SQL à utiliser"},
+  {key:"h1", ico:"🧭", name:"Piste",        pct:.25, desc:"la démarche à suivre"},
+  {key:"h2", ico:"🔑", name:"Gros indice",  pct:.50, desc:"la requête presque complète"},
+];
+const ERR = 10;        // points perdus par mauvaise réponse
+const FLOOR = .10;     // une étape réussie rapporte au moins 10 % de ses points
+const SIGNATAIRE = "Fabien LIERVILLE";
+const SIGNATURE = "Fabien Lierville";
+
+/* ===================== Schéma ===================== */
+const SCHEMA = [["employe", "Les salariés de NeuroKraft", [["id", "INTEGER", "pk", ""], ["login", "TEXT", "", "ex. 'jdupont'"], ["prenom", "TEXT", "", ""], ["nom", "TEXT", "", ""], ["poste", "TEXT", "", ""], ["equipe", "TEXT", "", "Direction, Tech, Data…"], ["date_arrivee", "TEXT", "", "AAAA-MM-JJ"]]], ["commit_git", "Historique des commits", [["hash", "TEXT", "pk", "7 caractères hexadécimaux"], ["depot", "TEXT", "", "kraft-core, kraft-api…"], ["id_auteur", "INTEGER", "fk", "→ employe.id"], ["horodatage", "TEXT", "", "AAAA-MM-JJ HH:MM:SS"], ["message", "TEXT", "", ""]]], ["git_action", "Journal du serveur git", [["id", "INTEGER", "pk", ""], ["depot", "TEXT", "", ""], ["action", "TEXT", "", "clone, pull, push"], ["login", "TEXT", "", "compte git (= employe.login, ou robot)"], ["ip", "TEXT", "", "adresse IP interne"], ["horodatage", "TEXT", "", "AAAA-MM-JJ HH:MM:SS"]]], ["vpn_session", "Connexions au VPN", [["id", "INTEGER", "pk", ""], ["login", "TEXT", "", "compte utilisé"], ["machine", "TEXT", "", "→ appareil.nom_machine"], ["ip_interne", "TEXT", "", "IP 10.8.0.x attribuée"], ["debut", "TEXT", "", "AAAA-MM-JJ HH:MM:SS"], ["fin", "TEXT", "", "AAAA-MM-JJ HH:MM:SS"]]], ["appareil", "Parc informatique", [["nom_machine", "TEXT", "pk", "ex. NK-LT-042"], ["type", "TEXT", "", ""], ["marque", "TEXT", "", ""], ["id_employe", "INTEGER", "fk", "→ employe.id"], ["date_attribution", "TEXT", "", ""]]], ["message_slack", "Messages des canaux publics", [["id", "INTEGER", "pk", ""], ["id_auteur", "INTEGER", "fk", "→ employe.id"], ["canal", "TEXT", "", "sans le #"], ["horodatage", "TEXT", "", "AAAA-MM-JJ HH:MM:SS"], ["texte", "TEXT", "", ""]]], ["portefeuille", "Portefeuilles crypto déclarés pour les primes", [["adresse", "TEXT", "pk", "ex. 0x1a2b3c4d"], ["id_employe", "INTEGER", "fk", "→ employe.id"], ["date_declaration", "TEXT", "", ""]]], ["transfert", "Mouvements en USDC (1 USDC ≈ 1 $)", [["id", "INTEGER", "pk", ""], ["source", "TEXT", "", "adresse qui envoie"], ["destination", "TEXT", "", "adresse qui reçoit"], ["montant_usdc", "INTEGER", "", ""], ["horodatage", "TEXT", "", "AAAA-MM-JJ HH:MM:SS"]]], ["cession_action", "Registre des ventes d'actions entre associés", [["id", "INTEGER", "pk", ""], ["id_vendeur", "INTEGER", "fk", "→ employe.id"], ["id_acheteur", "INTEGER", "fk", "→ employe.id"], ["date_cession", "TEXT", "", "AAAA-MM-JJ"], ["nb_actions", "INTEGER", "", ""], ["prix_unitaire", "REAL", "", "en euros"]]]];
+
+/* ===================== Étapes ===================== */
+const STEPS = [{"t": "git init", "lvl": "échauffement", "type": "nombre", "story": "<p>Lundi 7 décembre 2026, 11h. Vous êtes consultant·e en réponse à incident. La CEO de NeuroKraft vous a confié une copie des journaux internes : <code>neurokraft.db<\/code>.<\/p>\n<p>Prenez le temps de découvrir les tables (bouton <b>🗂️ Schéma<\/b>). Commencez simple.<\/p>", "q": "Combien d'employés compte NeuroKraft ?", "tools": ["SELECT", "COUNT(*)", "FROM"], "hints": ["Une seule table décrit les salariés. Une fonction d'agrégation compte les lignes.", "<pre>SELECT COUNT(*) FROM employe;<\/pre>"]}, {"t": "Le commit 0xDEAD", "lvl": "facile", "type": "texte", "story": "<p>L'archive en vente sur le forum s'arrête à un commit précis du dépôt <code>kraft-core<\/code>, celui qui a donné son nom à l'affaire : son hash <b>commence par<\/b> <code>dead<\/code>.<\/p>\n<p class=\"note\">Les dates sont stockées en texte <code>AAAA-MM-JJ HH:MM:SS<\/code> : l'ordre alphabétique est aussi l'ordre chronologique.<\/p>", "q": "Quel est le hash complet de ce commit ?", "tools": ["WHERE", "AND", "LIKE 'début%'"], "hints": ["Deux conditions : le dépôt, et un hash qui <b>commence<\/b> par dead. Où placer le <code>%<\/code> ? Attention, d'autres dépôts existent.", "<pre>SELECT hash, horodatage, message FROM commit_git\nWHERE depot = 'kraft-core' AND hash LIKE 'dead%';<\/pre>"], "ph": "Hash du commit"}, {"t": "Le commit suivant", "lvl": "facile", "type": "texte", "story": "<p>Le code a été copié après <code>dead2f4<\/code> (vendredi 4 décembre, 18:12:09)… mais avant le commit suivant de <code>kraft-core<\/code>, qui n'est pas dans l'archive.<\/p>", "q": "Quel est le hash du commit suivant dans kraft-core ?", "tools": ["WHERE … > …", "ORDER BY", "LIMIT 1"], "hints": ["Cherchez les commits de kraft-core <b>strictement après<\/b> 18:12:09 ce vendredi, triés du plus ancien au plus récent, et gardez le premier.", "<pre>SELECT hash, horodatage, message FROM commit_git\nWHERE depot = 'kraft-core'\n  AND horodatage > '2026-12-04 18:12:09'\nORDER BY horodatage\nLIMIT 1;<\/pre>"], "ph": "Hash du commit"}, {"t": "Qui a récupéré le code ?", "lvl": "intermédiaire", "type": "nombre", "story": "<p>Le serveur git journalise chaque <code>clone<\/code>, <code>pull<\/code> et <code>push<\/code> dans <code>git_action<\/code>. Le voleur a forcément récupéré le code pendant la fenêtre que vous venez d'établir.<\/p>", "q": "Combien de comptes différents ont récupéré (clone ou pull) le dépôt kraft-core pendant cette fenêtre ?", "tools": ["COUNT(DISTINCT …)", "BETWEEN … AND …", "OR", "( … )"], "hints": ["Trois conditions : le dépôt, l'action (clone <b>ou<\/b> pull, avec des parenthèses) et la fenêtre de temps. Un même compte peut apparaître plusieurs fois.", "<pre>SELECT COUNT(DISTINCT login) FROM git_action\nWHERE depot = 'kraft-core'\n  AND (action = 'clone' OR action = 'pull')\n  AND horodatage BETWEEN '2026-12-04 18:12:09' AND '2026-12-07 09:05:33';<\/pre>"]}, {"t": "Le clone du samedi soir", "lvl": "facile", "type": "texte", "story": "<p>Un clone complet un week-end, en pleine nuit ? C'est le genre de détail qui intéresse un enquêteur.<\/p>", "q": "Quel compte a cloné kraft-core pendant le week-end du 5-6 décembre ?", "tools": ["WHERE", "AND", "BETWEEN"], "hints": ["Filtrez le dépôt, l'action <code>clone<\/code> et les deux jours du week-end. Notez aussi l'adresse IP : elle servira.", "<pre>SELECT login, ip, horodatage FROM git_action\nWHERE depot = 'kraft-core' AND action = 'clone'\n  AND horodatage BETWEEN '2026-12-05 00:00:00' AND '2026-12-06 23:59:59';<\/pre>"], "ph": "Login"}, {"t": "Le VPN", "lvl": "intermédiaire", "type": "texte", "story": "<p>Léa est effondrée : samedi soir, elle était au concert d'un ami, téléphone éteint. Pourtant, le clone vient de son compte, depuis l'IP <code>10.8.0.37<\/code>.<\/p>\n<p>Les adresses <code>10.8.0.x<\/code> sont attribuées par le VPN de l'entreprise à chaque connexion (table <code>vpn_session<\/code>), et réutilisées d'une session à l'autre.<\/p>", "q": "Depuis quelle machine la session VPN qui utilisait cette IP au moment du clone a-t-elle été ouverte ?", "tools": ["WHERE", "<=  >=", "AND"], "hints": ["Une session « couvre » l'instant du clone si elle a <b>commencé avant<\/b> et s'est <b>terminée après<\/b> 23:47:12. Sans ces bornes, l'IP vous donnera plusieurs sessions.", "<pre>SELECT login, machine, debut, fin FROM vpn_session\nWHERE ip_interne = '10.8.0.37'\n  AND debut &lt;= '2026-12-05 23:47:12'\n  AND fin &gt;= '2026-12-05 23:47:12';<\/pre>"], "ph": "Nom de la machine (ex. NK-LT-000)"}, {"t": "La machine", "lvl": "facile", "type": "nom", "story": "<p>NK-LT-019 n'est pas l'ordinateur de Léa. Le parc informatique est dans la table <code>appareil<\/code>.<\/p>", "q": "À qui cette machine est-elle attribuée ? (nom de famille)", "tools": ["INNER JOIN … ON …", "WHERE"], "hints": ["<code>appareil.id_employe<\/code> renvoie vers <code>employe.id<\/code>.", "<pre>SELECT a.nom_machine, a.type, e.prenom, e.nom, e.poste\nFROM appareil a\nINNER JOIN employe e ON e.id = a.id_employe\nWHERE a.nom_machine = 'NK-LT-019';<\/pre>"], "ph": "Nom de famille"}, {"t": "Le copier-coller", "lvl": "intermédiaire", "type": "texte", "story": "<p>Kevin a utilisé les identifiants de Léa. Mais comment les a-t-il obtenus ?<\/p>\n<p>Léa rougit : « Fin novembre, j'ai collé un truc dans Slack au lieu de mon terminal… je me suis excusée juste après. » Les messages sont dans <code>message_slack<\/code>.<\/p>", "q": "Dans quel canal Slack Léa a-t-elle collé son mot de passe par erreur ?", "tools": ["INNER JOIN … ON …", "WHERE … BETWEEN …", "ORDER BY"], "hints": ["Affichez les messages de Léa de la dernière semaine de novembre, dans l'ordre chronologique, et lisez-les. Chercher « mot de passe » dans le texte vous mènerait sur une fausse piste…", "<pre>SELECT m.horodatage, m.canal, m.texte\nFROM message_slack m\nINNER JOIN employe e ON e.id = m.id_auteur\nWHERE e.login = 'lmorin'\n  AND m.horodatage BETWEEN '2026-11-23' AND '2026-11-30 23:59:59'\nORDER BY m.horodatage;<\/pre>"], "ph": "Nom du canal"}, {"t": "Suivre l'argent", "lvl": "avancé", "type": "nombre", "story": "<p>NeuroKraft verse une partie des primes en USDC (un stablecoin : 1 USDC ≈ 1 $). Chaque employé a déclaré son portefeuille (table <code>portefeuille<\/code>) et tous les mouvements sont dans <code>transfert<\/code>.<\/p>", "q": "Combien d'USDC le portefeuille de Kevin a-t-il reçus en décembre 2026 ?", "tools": ["INNER JOIN (× 2)", "SUM()", "WHERE"], "hints": ["Reliez transfert → portefeuille → employe. Kevin <b>reçoit<\/b> : son adresse est dans la colonne <code>destination<\/code>.", "<pre>SELECT SUM(t.montant_usdc)\nFROM transfert t\nINNER JOIN portefeuille p ON p.adresse = t.destination\nINNER JOIN employe e ON e.id = p.id_employe\nWHERE e.login = 'kdumas'\n  AND t.horodatage >= '2026-12-01';<\/pre>"], "ph": "Montant en USDC"}, {"t": "Le portefeuille relais", "lvl": "avancé", "type": "texte", "story": "<p>40 000 USDC d'un coup, le lendemain du clone. Kevin ne touche pas cette somme en primes. Qui l'a payé ?<\/p>", "q": "Quelle est l'adresse du portefeuille qui a envoyé à Kevin le plus gros versement ?", "tools": ["WHERE", "ORDER BY … DESC", "LIMIT 1"], "hints": ["L'adresse de Kevin est <code>0x4b1d3e9a<\/code> (vous l'avez croisée à l'étape précédente). Gardez les transferts <b>reçus<\/b> et triez par montant.", "<pre>SELECT source, montant_usdc, horodatage FROM transfert\nWHERE destination = '0x4b1d3e9a'\nORDER BY montant_usdc DESC\nLIMIT 1;<\/pre>"], "ph": "Adresse (0x…)"}, {"t": "Le cerveau", "lvl": "expert", "type": "nom", "story": "<p>Ce portefeuille relais n'est déclaré par personne. Mais il a lui-même été alimenté… et certains de ses donateurs, eux, sont déclarés.<\/p>", "q": "Parmi les employés, qui a envoyé le plus d'USDC (au total) au portefeuille relais ? (nom de famille)", "tools": ["INNER JOIN (× 2)", "GROUP BY", "SUM()", "ORDER BY … DESC", "LIMIT 1"], "hints": ["Transferts dont la <code>destination<\/code> est le relais ; reliez leur <code>source<\/code> à portefeuille puis à employe ; additionnez par employé.", "<pre>SELECT e.prenom, e.nom, SUM(t.montant_usdc) AS total\nFROM transfert t\nINNER JOIN portefeuille p ON p.adresse = t.source\nINNER JOIN employe e ON e.id = p.id_employe\nWHERE t.destination = '0x7ac1e9b3'\nGROUP BY e.id\nORDER BY total DESC\nLIMIT 1;<\/pre>"], "ph": "Nom de famille"}, {"t": "Le mobile", "lvl": "difficile", "type": "nombre", "story": "<p>Pourquoi la CTO saboterait-elle sa propre entreprise ? L'annonce de la fuite a fait capoter la levée de fonds… et s'effondrer la valeur des actions des salariés. Les ventes d'actions entre associés sont dans <code>cession_action<\/code>.<\/p>", "q": "Combien d'actions la CTO a-t-elle rachetées depuis l'annonce de la fuite (7 décembre 2026 inclus) ?", "tools": ["INNER JOIN … ON …", "SUM()", "WHERE … >= …"], "hints": ["Une cession a un vendeur et un acheteur, tous deux employés. La CTO <b>achète<\/b> : joignez sur <code>id_acheteur<\/code>.", "<pre>SELECT SUM(c.nb_actions)\nFROM cession_action c\nINNER JOIN employe e ON e.id = c.id_acheteur\nWHERE e.login = 'srenaud'\n  AND c.date_cession >= '2026-12-07';<\/pre>"], "ph": "Nombre d'actions"}];
+
+const RANKS = [[0.9, "RSSI de légende", "Aucun log ne vous échappe."], [0.75, "Analyste SOC senior", "Méthode, rigueur et flair."], [0.55, "Analyste SOC", "Une enquête solide."], [0.35, "Analyste junior", "Quelques indices, mais l'incident est clos."], [0, "Stagiaire cyber", "L'essentiel : les coupables sont identifiés !"]];
+const KO_MSG = ["fatal: mauvaise réponse. Relisez vos résultats…", "error: la piste ne mène nulle part.", "warning: un piège vous a peut-être échappé.", "Toujours pas. Vérifiez chaque condition de votre WHERE.", "exit code 1. Un indice pourrait aider."];
+const FINAL_STAMP = "INCIDENT CLOS";
+const WIN_TOAST = "🔒 Incident clos !";
+function FINAL_PAPER(){ return `<div class="paper">
+  <h3><span class="sev ok">CLOS</span> Incident #2026-1207 · Rapport final</h3>
+  <p><b>Mercredi 16 décembre 2026.</b> Sur la base de votre rapport, NeuroKraft porte plainte. Kevin Dumas reconnaît avoir cloné le dépôt avec les identifiants de Léa, récupérés dans Slack, contre 40 000 USDC.</p>
+  <p>Le portefeuille relais est rattaché à Mme <b>${esc(cap(S.solved[11]))}</b>, CTO. Son plan : faire fuiter le code, faire capoter la levée, puis racheter à bas prix les actions des salariés paniqués (${esc(S.solved[12])} actions en une semaine).</p>
+  <p>Léa est mise hors de cause, et son mot de passe enfin changé. Le forum Obsidian a retiré l'annonce. La série A sera signée en janvier.</p>
+  <p class="sign">Marc Aubert — CEO, NeuroKraft</p>
+</div>`; }
+const CERT = {top:"NEUROKRAFT  ·  ENQUÊTE SQL  ·  INCIDENT #2026-1207", sub:"« Commit 0xDEAD »", desc:"pour avoir résolu les 12 étapes de l'enquête et démontré sa maîtrise du langage SQL : sélection et filtrage (SELECT, WHERE, LIKE, BETWEEN), tri (ORDER BY, LIMIT), jointures (INNER JOIN), agrégation (COUNT, SUM) et regroupement (GROUP BY).", creator:"Enquete SQL - Commit 0xDEAD",
+  seal:(g, cx, cy, SANS, spaced) => {
+    g.save(); g.fillStyle = "#f3c76f"; g.font = `700 92px Consolas, 'Courier New', monospace`;
+    g.fillText("</>", cx, cy + 22);
+    g.font = `700 30px ${SANS}`; spaced(g, "", 5); g.fillText("CLASSÉ", cx, cy + 96); spaced(g, "", 0); g.restore();
+  }};
+
+
+/* ===================== SHA-256 (sans dépendance, fonctionne en file://) ===================== */
+function sha256(ascii){
+  function rr(v,a){return (v>>>a)|(v<<(32-a))}
+  const mp=Math.pow, maxWord=mp(2,32); let result="", i, j;
+  const words=[], bitLen=ascii.length*8; let hash=[]; const k=[]; let pc=0; const comp={};
+  for(let c=2; pc<64; c++){ if(!comp[c]){ for(i=0;i<313;i+=c) comp[i]=c; hash[pc]=(mp(c,.5)*maxWord)|0; k[pc++]=(mp(c,1/3)*maxWord)|0; } }
+  hash=hash.slice(0,8);
+  ascii+="\x80"; while(ascii.length%64-56) ascii+="\x00";
+  for(i=0;i<ascii.length;i++){ j=ascii.charCodeAt(i); words[i>>2]|=j<<((3-i)%4)*8; }
+  words[words.length]=((bitLen/maxWord)|0); words[words.length]=bitLen;
+  for(j=0;j<words.length;){
+    const w=words.slice(j,j+=16); const old=hash; hash=hash.slice(0,8);
+    for(i=0;i<64;i++){
+      const w15=w[i-15], w2=w[i-2], a=hash[0], e=hash[4];
+      const t1=hash[7]+(rr(e,6)^rr(e,11)^rr(e,25))+((e&hash[5])^((~e)&hash[6]))+k[i]
+        +(w[i]=(i<16)?w[i]:(w[i-16]+(rr(w15,7)^rr(w15,18)^(w15>>>3))+w[i-7]+(rr(w2,17)^rr(w2,19)^(w2>>>10)))|0);
+      const t2=(rr(a,2)^rr(a,13)^rr(a,22))+((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
+      hash=[(t1+t2)|0].concat(hash); hash[4]=(hash[4]+t1)|0;
+    }
+    for(i=0;i<8;i++) hash[i]=(hash[i]+old[i])|0;
+  }
+  for(i=0;i<8;i++) for(j=3;j+1;j--){ const b=(hash[i]>>(j*8))&255; result+=((b<16)?0:"")+b.toString(16); }
+  return result;
+}
+const norm = s => String(s).trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]/g,"");
+const check = (n, val) => (H["q"+n]||[]).includes(sha256(`${SEL}|${n}|${norm(val)}`));
+
+/* ===================== État ===================== */
+const KEY = "commit-0xdead-v1";
+const fresh = () => ({started:false, solved:{}, earned:{}, tries:{}, hints:{}, t0:null, t1:null, eleve:{prenom:"", nom:""}});
+let S; try{ S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)||"{}")); }catch(e){ S = fresh(); }
+const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString("fr-FR");
+const nbSolved = () => Object.keys(S.solved).length;
+
+/* ===================== Points ===================== */
+const base = n => BASE[STEPS[n-1].lvl];
+const hintCost = (n, h) => Math.round(base(n) * HINTS[h].pct);
+const used = n => S.hints[n] || [];
+const stepValue = n => {
+  const b = base(n);
+  const lost = used(n).reduce((a,h)=>a+hintCost(n,h),0) + ERR*(S.tries[n]||0);
+  return Math.max(Math.round(b*FLOOR), b - lost);
+};
+const MAX = STEPS.reduce((a,_,i)=>a+base(i+1),0);
+const total = () => Object.keys(S.solved).reduce((a,n)=>a+(S.earned[n]||0),0);
+const nbHints = () => Object.values(S.hints).reduce((a,l)=>a+l.length,0);
+const nbBig = () => Object.values(S.hints).reduce((a,l)=>a+(l.includes(2)?1:0),0);
+const nbErr = () => Object.values(S.tries).reduce((a,b)=>a+b,0);
+const minutes = () => S.t0 && S.t1 ? Math.max(1, Math.round((S.t1-S.t0)/60000)) : null;
+
+function rank(){
+  const p = total()/MAX;
+  for(const [seuil, r, sub] of RANKS) if(p >= seuil) return [r, sub];
+  return RANKS[RANKS.length-1].slice(1);
+}
+function badges(){
+  const m = minutes();
+  return [
+    {ico:"🦉", name:"Œil de lynx",   desc:"Aucune mauvaise réponse",   on: nbErr()===0},
+    {ico:"🧠", name:"Autonome",      desc:"Aucun indice utilisé",      on: nbHints()===0},
+    {ico:"🛡️", name:"Sans filet",    desc:"Aucun gros indice",         on: nbBig()===0},
+    {ico:"⚡", name:"Éclair",         desc:"Terminé en moins d'une heure", on: m!==null && m < 60},
+  ];
+}
+
+/* ===================== Rendu ===================== */
+function renderScore(bump){
+  $("scoreVal").textContent = fmt(total());
+  $("scoreMax").textContent = "/ " + fmt(MAX) + " pts";
+  if(bump){ const s=$("score"); s.classList.remove("bump"); void s.offsetWidth; s.classList.add("bump"); }
+}
+function renderProgress(){
+  const cur = nbSolved();
+  $("progress").innerHTML = STEPS.map((_,i)=>`<span class="${i<cur?"done":(i===cur&&S.started?"cur":"")}" title="Étape ${i+1}"></span>`).join("");
+}
+function renderBareme(){
+  const lv = Object.entries(BASE).map(([k,v])=>`<div class="brow"><span>Étape « ${k} »</span><span class="plus">+${v}</span></div>`).join("");
+  const hi = HINTS.map(h=>`<div class="brow"><span>${h.ico} ${h.name} <small style="color:var(--mute)">(${h.desc})</small></span><span class="minus">−${h.pct*100} %</span></div>`).join("");
+  $("bareme").innerHTML = `<h3>🏆 Barème — ${fmt(MAX)} points à gagner</h3>
+    <div class="bareme-grid">${lv}${hi}<div class="brow"><span>❌ Mauvaise réponse</span><span class="minus">−${ERR} pts</span></div></div>
+    <p style="margin:.7rem 0 0;color:var(--mute);font-size:.88rem">Les indices se paient en pourcentage des points de l'étape. Une étape réussie rapporte toujours au moins ${FLOOR*100} % de ses points. À la fin : un rang, des badges et votre <b>certificat de réussite</b>.</p>`;
+}
+
+function hintHTML(n, h){
+  const s = STEPS[n-1], H_ = HINTS[h];
+  const content = h === 0 ? `Pour cette étape, vous aurez besoin de :<div class="tools">${s.tools.map(t=>`<span class="tool">${esc(t)}</span>`).join("")}</div>` : s.hints[h-1];
+  return `<div class="hint ${H_.key}"><b class="t">${H_.ico} ${H_.name}</b>${content}</div>`;
+}
+
+function stepHTML(i){
+  const s = STEPS[i], n = i+1, solved = S.solved[n] !== undefined, u = used(n);
+  const shown = [0,1,2].filter(h=>u.includes(h)).map(h=>hintHTML(n,h)).join("");
+  const buttons = HINTS.map((h,k)=> u.includes(k) ? "" :
+      `<button class="hbtn ${h.key}" data-hint="${n}" data-level="${k}" title="${esc(h.desc)}">${h.ico} ${h.name} <small>−${hintCost(n,k)}</small></button>`).join("");
+  const tries = S.tries[n] ? `${S.tries[n]} erreur${S.tries[n]>1?"s":""} (−${ERR*S.tries[n]} pts)` : "";
+  const body = solved
+    ? `${shown}<div class="solved-line"><span class="stamp">Validé</span><span>Votre réponse : <span class="given">${esc(S.solved[n])}</span></span></div>`
+    : `${shown}
+       <form class="answer" data-n="${n}" autocomplete="off">
+         <input id="in${n}" placeholder="${esc(s.ph || (s.type==="nombre"?"Un nombre":"Votre réponse"))}" aria-label="Réponse de l'étape ${n}" ${s.type==="nombre"?'inputmode="numeric"':''}>
+         <button class="btn primary" type="submit">Valider</button>
+       </form>
+       <div class="feedback" id="fb${n}"></div>
+       <div class="hintbar">${buttons ? `<span class="lab">Besoin d'aide ?</span>${buttons}` : ""}<span class="tries" id="tr${n}">${tries}</span></div>`;
+  return `<article class="step ${solved?"solved collapsed":""}" id="step${n}">
+    <div class="step-head" ${solved?`data-toggle="${n}"`:""}>
+      <div class="num">${solved?"✓":n}</div>
+      <h2>${esc(s.t)}<div class="lvl">Étape ${n}/${STEPS.length} · ${s.lvl}</div></h2>
+      <span class="pts" id="pts${n}">${solved ? `+${S.earned[n]} pts` : `${stepValue(n)} / ${base(n)} pts`}</span>
+      ${solved?'<span class="chev">▾</span>':""}
+    </div>
+    <div class="step-body">
+      <div class="story">${s.story}</div>
+      <div class="question"><div class="q">${s.q}</div>${body}</div>
+    </div>
+  </article>`;
+}
+
+function render(focus){
+  $("intro").style.display = S.started ? "none" : "";
+  renderProgress(); renderScore(false);
+  if(!S.started){ $("steps").innerHTML=""; $("final").innerHTML=""; return; }
+  const cur = nbSolved();
+  const keep = $("in"+(cur+1)) ? $("in"+(cur+1)).value : "";
+  let html = "";
+  for(let i=0; i<STEPS.length && i<=cur; i++) html += stepHTML(i);
+  $("steps").innerHTML = html;
+  if($("in"+(cur+1))) $("in"+(cur+1)).value = keep;
+  if(cur === STEPS.length){ if(!$("certPrenom")) $("final").innerHTML = finalHTML(); }
+  else $("final").innerHTML = "";
+  if(focus){
+    const el = cur < STEPS.length ? $("step"+(cur+1)) : $("final");
+    el && el.scrollIntoView({behavior:"smooth", block:"start"});
+    const inp = $("in"+(cur+1)); inp && setTimeout(()=>inp.focus({preventScroll:true}), 400);
+  }
+}
+
+function cap(s){ return String(s).trim().toLowerCase().replace(/(^|[\s'-])\p{L}/gu, m=>m.toUpperCase()); }
+
+function finalHTML(){
+  const [r, rs] = rank(), m = minutes();
+  return `<div class="final">
+    <div class="big-stamp">${FINAL_STAMP}</div>
+    <div class="rank">🏅 ${r}</div><p class="rank-sub">${rs}</p>
+    <div class="stats">
+      <div class="stat"><b>${fmt(total())}</b><span>points sur ${fmt(MAX)}</span></div>
+      <div class="stat"><b>${nbErr()}</b><span>erreurs</span></div>
+      <div class="stat"><b>${nbHints()}</b><span>indices utilisés</span></div>
+      <div class="stat"><b>${m ?? "—"}</b><span>minutes</span></div>
+    </div>
+    <div class="badges">${badges().map(b=>`<div class="badge ${b.on?"on":""}"><div class="ico">${b.ico}</div><b>${b.name}</b><span>${b.desc}</span></div>`).join("")}</div>
+    ${FINAL_PAPER()}
+    <div class="cert">
+      <h3>🎓 Votre certificat de réussite</h3>
+      <p>Indiquez votre prénom et votre nom tels qu'ils doivent apparaître sur le certificat (PDF).</p>
+      <form class="cert-form" id="certForm" autocomplete="off">
+        <input id="certPrenom" placeholder="Prénom" maxlength="40" value="${esc(S.eleve.prenom)}" required>
+        <input id="certNom" placeholder="Nom" maxlength="40" value="${esc(S.eleve.nom)}" required>
+        <button class="btn primary" type="submit" id="certBtn">📄 Générer le PDF</button>
+      </form>
+      <div class="cert-err" id="certErr"></div>
+      <div class="cert-preview" id="certPreview"></div>
+    </div>
+    <p style="margin-top:2rem"><button class="btn" id="btnReplay">↺ Rejouer</button></p>
+  </div>`;
+}
+
+function renderSchema(){
+  $("schema").innerHTML = `<p class="legend"><span class="pk">■ clé primaire</span> · <span class="fk">■ clé étrangère</span> · Cliquez sur « copier » pour obtenir une requête d'aperçu.</p>` +
+  SCHEMA.map(([name, desc, cols]) => `<div class="tbl">
+     <h4><span>${name}</span><button data-copy="SELECT * FROM ${name} LIMIT 10;">copier</button></h4>
+     <ul><li style="color:var(--mute);font-size:.8rem;border:0">${esc(desc)}</li>
+     ${cols.map(([c,t,k,com])=>`<li><code class="${k}">${c}</code><span class="t">${t}</span><span class="c">${esc(com)}</span></li>`).join("")}
+     </ul></div>`).join("");
+}
+
+function toast(msg, kind){ const t=$("toast"); t.textContent=msg; t.className="toast show "+(kind||""); clearTimeout(t._h); t._h=setTimeout(()=>t.className="toast",2000); }
+
+const KO = KO_MSG;
+
+/* ===================== Certificat PDF (canvas → JPEG → PDF, sans bibliothèque) ===================== */
+const SERIF = "Georgia,'Times New Roman',Times,serif";
+const SANS = "'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
+const SCRIPT = "'Segoe Script','Lucida Handwriting','Brush Script MT','Apple Chancery','Snell Roundhand','URW Chancery L','Ink Free',cursive";
+
+function wrap(g, text, x, y, maxW, lh){
+  const words = text.split(" "); let line = "", lines = [];
+  for(const w of words){ const t = line ? line+" "+w : w; if(g.measureText(t).width > maxW && line){ lines.push(line); line = w; } else line = t; }
+  lines.push(line);
+  lines.forEach((l,i)=>g.fillText(l, x, y + i*lh));
+  return y + lines.length*lh;
+}
+function spaced(g, txt, sp){ if("letterSpacing" in g) g.letterSpacing = sp+"px"; }
+
+async function drawCertificate(prenom, nom){
+  const W = 2400, Hh = 1697, c = document.createElement("canvas");
+  c.width = W; c.height = Hh;
+  const g = c.getContext("2d");
+  try{ await document.fonts.load(`96px ${SCRIPT}`, SIGNATURE); }catch(e){}
+
+  // fond
+  const bg = g.createRadialGradient(W/2, Hh/2, 200, W/2, Hh/2, 1500);
+  bg.addColorStop(0, "#fffdf6"); bg.addColorStop(1, "#efe4c9");
+  g.fillStyle = bg; g.fillRect(0, 0, W, Hh);
+  g.save(); g.globalAlpha = .055; g.strokeStyle = "#1f2a44"; g.lineWidth = 2;
+  for(let r = 60; r < 1500; r += 24){ g.beginPath(); g.arc(W/2, Hh+260, r, 0, Math.PI*2); g.stroke(); }
+  g.restore();
+
+  // cadres
+  g.strokeStyle = "#1f2a44"; g.lineWidth = 16; g.strokeRect(48, 48, W-96, Hh-96);
+  g.strokeStyle = "#c9a24a"; g.lineWidth = 5; g.strokeRect(86, 86, W-172, Hh-172);
+  g.lineWidth = 2; g.strokeRect(102, 102, W-204, Hh-204);
+  for(const [x,y] of [[86,86],[W-86,86],[86,Hh-86],[W-86,Hh-86]]){
+    g.save(); g.translate(x,y); g.rotate(Math.PI/4);
+    g.fillStyle = "#c9a24a"; g.fillRect(-24,-24,48,48); g.fillStyle = "#1f2a44"; g.fillRect(-11,-11,22,22); g.restore();
+  }
+
+  g.textAlign = "center"; g.textBaseline = "alphabetic";
+  g.fillStyle = "#a8842f"; g.font = `600 32px ${SANS}`; spaced(g, "", 9);
+  g.fillText(CERT.top, W/2, 235);
+  spaced(g, "", 0);
+  g.fillStyle = "#1f2a44"; g.font = `700 132px ${SERIF}`;
+  g.fillText("Certificat de réussite", W/2, 395);
+  g.fillStyle = "#6a5630"; g.font = `italic 54px ${SERIF}`;
+  g.fillText(CERT.sub, W/2, 480);
+
+  g.fillStyle = "#555"; g.font = `42px ${SERIF}`;
+  g.fillText("Ce certificat est décerné à", W/2, 600);
+  const name = `${cap(prenom)} ${nom.trim().toUpperCase()}`;
+  let fs = 124; g.font = `700 ${fs}px ${SERIF}`;
+  while(g.measureText(name).width > 1800 && fs > 50){ fs -= 4; g.font = `700 ${fs}px ${SERIF}`; }
+  g.fillStyle = "#1f2a44"; g.fillText(name, W/2, 745);
+  g.strokeStyle = "#c9a24a"; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(W/2-700, 790); g.lineTo(W/2-30, 790); g.moveTo(W/2+30, 790); g.lineTo(W/2+700, 790); g.stroke();
+  g.save(); g.translate(W/2, 790); g.rotate(Math.PI/4); g.fillStyle = "#c9a24a"; g.fillRect(-11,-11,22,22); g.restore();
+
+  g.fillStyle = "#333"; g.font = `40px ${SERIF}`;
+  wrap(g, CERT.desc, W/2, 885, 1760, 60);
+
+  // bloc score (gauche)
+  const [r] = rank(), bOn = badges().filter(b=>b.on).map(b=>b.name);
+  const lx = 520;
+  g.fillStyle = "#a8842f"; g.font = `600 30px ${SANS}`; spaced(g, "", 6); g.fillText("SCORE", lx, 1205); spaced(g, "", 0);
+  g.fillStyle = "#1f2a44"; g.font = `700 96px ${SERIF}`; g.fillText(`${fmt(total())} pts`, lx, 1305);
+  g.fillStyle = "#666"; g.font = `34px ${SERIF}`; g.fillText(`sur ${fmt(MAX)} points possibles`, lx, 1358);
+  g.fillStyle = "#6a5630"; g.font = `italic 600 46px ${SERIF}`; g.fillText(`Rang : ${r}`, lx, 1428);
+  if(bOn.length){ g.fillStyle = "#777"; g.font = `30px ${SANS}`; g.fillText("Badges : " + bOn.join(" · "), lx, 1480); }
+  const date = new Date().toLocaleDateString("fr-FR", {day:"numeric", month:"long", year:"numeric"});
+  g.fillStyle = "#777"; g.font = `30px ${SANS}`; g.fillText(`Délivré le ${date}`, lx, 1530);
+
+  // sceau (centre)
+  const cx = W/2, cy = 1340;
+  g.save();
+  g.fillStyle = "#c9a24a"; g.beginPath();
+  for(let k = 0; k < 48; k++){ const a = k*Math.PI/24, rr = k%2 ? 150 : 168; g.lineTo(cx+rr*Math.cos(a), cy+rr*Math.sin(a)); }
+  g.closePath(); g.fill();
+  g.fillStyle = "#1f2a44"; g.beginPath(); g.arc(cx, cy, 136, 0, Math.PI*2); g.fill();
+  g.strokeStyle = "#c9a24a"; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, 122, 0, Math.PI*2); g.stroke();
+  CERT.seal(g, cx, cy, SANS, spaced);
+  g.restore();
+
+  // signature (droite)
+  const sx = 1880;
+  g.save(); g.translate(sx, 1330); g.rotate(-0.07);
+  g.fillStyle = "#1b2a6b"; g.font = `92px ${SCRIPT}`;
+  let sw = g.measureText(SIGNATURE).width;
+  if(sw > 560){ g.font = `${Math.floor(92*560/sw)}px ${SCRIPT}`; sw = 560; }
+  g.fillText(SIGNATURE, 0, 0);
+  g.strokeStyle = "#1b2a6b"; g.lineWidth = 4; g.lineCap = "round";
+  g.beginPath(); g.moveTo(-sw/2 + 20, 34); g.bezierCurveTo(-sw/6, 70, sw/3, 10, sw/2 + 40, 28); g.stroke();
+  g.restore();
+  g.strokeStyle = "#1f2a44"; g.lineWidth = 2; g.beginPath(); g.moveTo(sx-290, 1415); g.lineTo(sx+290, 1415); g.stroke();
+  g.fillStyle = "#1f2a44"; g.font = `600 36px ${SANS}`; spaced(g, "", 3); g.fillText(SIGNATAIRE, sx, 1465); spaced(g, "", 0);
+
+  return c;
+}
+
+function pdfFromJpeg(jpeg, w, h){
+  const enc = new TextEncoder(), parts = [], off = [];
+  let len = 0;
+  const push = x => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (i, body) => { off[i] = len; push(`${i} 0 obj\n${body}\nendobj\n`); };
+  const PW = 841.89, PH = 595.28;
+  push("%PDF-1.4\n%âãÏÓ\n");
+  obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+  off[4] = len;
+  push(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+  push(jpeg); push("\nendstream\nendobj\n");
+  const content = `q ${PW} 0 0 ${PH} 0 0 cm /Im0 Do Q`;
+  obj(5, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  obj(6, `<< /Title (Certificat de reussite SQL) /Author (${SIGNATAIRE}) /Creator (${CERT.creator}) >>`);
+  const xref = len;
+  push(`xref\n0 7\n0000000000 65535 f \n` + off.slice(1).map(o => String(o).padStart(10,"0") + " 00000 n \n").join("") +
+       `trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, {type:"application/pdf"});
+}
+
+async function makeCertificate(prenom, nom){
+  const c = await drawCertificate(prenom, nom);
+  const blob = await new Promise(res => c.toBlob(res, "image/jpeg", 0.92));
+  const jpeg = new Uint8Array(await blob.arrayBuffer());
+  return {pdf: pdfFromJpeg(jpeg, c.width, c.height), preview: c.toDataURL("image/jpeg", .8)};
+}
+
+/* ===================== Événements ===================== */
+document.addEventListener("submit", async e => {
+  if(e.target.id === "certForm"){
+    e.preventDefault();
+    const prenom = $("certPrenom").value.trim(), nom = $("certNom").value.trim();
+    if(!prenom || !nom){ $("certErr").textContent = "Le prénom et le nom sont obligatoires."; return; }
+    // contrôle : toutes les réponses enregistrées doivent être justes
+    if(!STEPS.every((_,i)=>S.solved[i+1] !== undefined && check(i+1, S.solved[i+1]))){
+      $("certErr").textContent = "Progression invalide : impossible de générer le certificat."; return;
+    }
+    S.eleve = {prenom, nom}; save();
+    $("certErr").textContent = ""; $("certBtn").disabled = true;
+    try{
+      const {pdf, preview} = await makeCertificate(prenom, nom);
+      const url = URL.createObjectURL(pdf);
+      const file = `certificat-SQL-${norm(prenom)}-${norm(nom)}.pdf`;
+      const a = document.createElement("a"); a.href = url; a.download = file; document.body.appendChild(a); a.click(); a.remove();
+      $("certPreview").innerHTML = `<img src="${preview}" alt="Aperçu du certificat">
+        <p style="margin-top:.8rem;text-align:center"><a class="btn" href="${url}" download="${esc(file)}">⬇️ Télécharger à nouveau le PDF</a></p>`;
+      toast("🎓 Certificat généré !", "good");
+    }catch(err){
+      $("certErr").textContent = "Erreur lors de la génération du PDF : " + err.message;
+    }finally{ $("certBtn").disabled = false; }
+    return;
+  }
+  const f = e.target.closest("form.answer"); if(!f) return;
+  e.preventDefault();
+  const n = +f.dataset.n, inp = $("in"+n), val = inp.value;
+  if(!norm(val)){ inp.focus(); return; }
+  if(check(n, val)){
+    S.solved[n] = val.trim();
+    S.earned[n] = stepValue(n);
+    if(n === STEPS.length) S.t1 = Date.now();
+    save(); render(true); renderScore(true);
+    toast(n === STEPS.length ? `${WIN_TOAST} +${S.earned[n]} pts` : `✅ Bonne réponse ! +${S.earned[n]} pts`, "good");
+  } else {
+    S.tries[n] = (S.tries[n]||0) + 1; save();
+    const fb = $("fb"+n); fb.className = "feedback ko"; fb.textContent = `✗ ${KO[(S.tries[n]-1) % KO.length]} (−${ERR} pts)`;
+    f.classList.remove("shake"); void f.offsetWidth; f.classList.add("shake");
+    $("tr"+n).textContent = `${S.tries[n]} erreur${S.tries[n]>1?"s":""} (−${ERR*S.tries[n]} pts)`;
+    $("pts"+n).textContent = `${stepValue(n)} / ${base(n)} pts`;
+    inp.select();
+  }
+});
+
+document.addEventListener("click", e => {
+  const h = e.target.closest("[data-hint]");
+  if(h){
+    const n = +h.dataset.hint, lvl = +h.dataset.level, cost = hintCost(n, lvl);
+    if(lvl === 2 && !confirm(`Le gros indice coûte ${cost} points sur cette étape. Le dévoiler ?`)) return;
+    S.hints[n] = [...used(n), lvl]; save(); render(false);
+    toast(`${HINTS[lvl].ico} Indice dévoilé : −${cost} pts`, "bad");
+    return;
+  }
+  const t = e.target.closest("[data-toggle]");
+  if(t){ $("step"+t.dataset.toggle).classList.toggle("collapsed"); return; }
+  const c = e.target.closest("[data-copy]");
+  if(c){
+    const txt = c.dataset.copy;
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(()=>toast("Copié : "+txt), ()=>toast(txt));
+    return;
+  }
+  if(e.target.closest("#btnReplay")) reset();
+});
+
+function reset(){
+  if(!confirm("Effacer votre progression (et votre score) et recommencer ?")) return;
+  S = fresh(); save(); $("final").innerHTML = ""; render(false); window.scrollTo({top:0, behavior:"smooth"});
+}
+$("btnStart").onclick = () => { S.started = true; S.t0 = S.t0 || Date.now(); save(); render(true); };
+$("btnReset").onclick = reset;
+const openDrawer = v => $("drawerWrap").classList.toggle("open", v);
+$("btnSchema").onclick = () => openDrawer(true);
+$("btnClose").onclick = () => openDrawer(false);
+$("drawerBg").onclick = () => openDrawer(false);
+document.addEventListener("keydown", e => { if(e.key === "Escape") openDrawer(false); });
+
+/* ===================== Thème clair / sombre ===================== */
+function applyTheme(t){
+  document.documentElement.dataset.theme = t;
+  const light = t === "light";
+  $("themeIco").textContent = light ? "🌙" : "☀️";
+  $("themeLbl").textContent = light ? "Thème sombre" : "Thème clair";
+  $("btnTheme").title = light ? "Passer au thème sombre" : "Passer au thème clair";
+  $("btnTheme").setAttribute("aria-pressed", String(light));
+}
+$("btnTheme").onclick = () => {
+  const t = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  try{ localStorage.setItem("commit-0xdead-theme", t); }catch(e){}
+  applyTheme(t);
+};
+applyTheme(document.documentElement.dataset.theme || "dark");
+
+renderSchema();
+renderBareme();
+render(false);
+</script>
+</body>
+</html>
